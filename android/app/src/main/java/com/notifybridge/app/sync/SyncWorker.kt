@@ -38,8 +38,10 @@ class SyncWorker(
     params: WorkerParameters
 ) : CoroutineWorker(appContext, params) {
 
-    private val prefs = Prefs(appContext)
-    private val supabase = SupabaseClient(prefs)
+    // Lazy so the worker can be constructed before first unlock after boot
+    // (EncryptedSharedPreferences needs the keystore, available post-unlock).
+    private val prefs by lazy { Prefs(appContext) }
+    private val supabase by lazy { SupabaseClient(prefs) }
 
     private val db by lazy {
         androidx.room.Room.databaseBuilder(

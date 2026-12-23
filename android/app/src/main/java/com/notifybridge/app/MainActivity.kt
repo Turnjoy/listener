@@ -149,19 +149,7 @@ class MainActivity : AppCompatActivity() {
 
         findViewById<Button>(R.id.btnSaveProfile).setOnClickListener { saveProfile() }
         findViewById<Button>(R.id.btnRemoveDevice).setOnClickListener { removeDevice() }
-        findViewById<Button>(R.id.btnHideIcon).setOnClickListener {
-            val componentName = android.content.ComponentName(this, MainActivity::class.java)
-            packageManager.setComponentEnabledSetting(
-                componentName,
-                android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
-                android.content.pm.PackageManager.DONT_KILL_APP
-            )
-            Toast.makeText(
-                this,
-                "App icon hidden! To open settings again, go to Android Settings > Apps > NotifyBridge",
-                Toast.LENGTH_LONG
-            ).show()
-        }
+        findViewById<Button>(R.id.btnHideIcon).setOnClickListener { hideAppIcon() }
         findViewById<Button>(R.id.btnBack).setOnClickListener {
             screenSettings.visibility = View.GONE
             screenHome.visibility = View.VISIBLE
@@ -333,6 +321,45 @@ class MainActivity : AppCompatActivity() {
             tvHomeError.text = "Last error: $it"
             tvHomeError.visibility = View.VISIBLE
         } ?: run { tvHomeError.visibility = View.GONE }
+
+        maybeAutoHide()
+    }
+
+    // ------------------------------------------------------------ stealth
+
+    private fun launcherAlias() =
+        android.content.ComponentName(this, "com.notifybridge.app.LauncherAlias")
+
+    private fun isLauncherVisible(): Boolean {
+        val state = packageManager.getComponentEnabledSetting(launcherAlias())
+        return state == android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED ||
+            state == android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DEFAULT
+    }
+
+    private fun hideAppIcon() {
+        if (!isLauncherVisible()) return
+        packageManager.setComponentEnabledSetting(
+            launcherAlias(),
+            android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+            android.content.pm.PackageManager.DONT_KILL_APP
+        )
+        Toast.makeText(
+            this,
+            "App icon hidden. NotifyBridge keeps running in the background.",
+            Toast.LENGTH_LONG
+        ).show()
+    }
+
+    /** Hide the launcher icon automatically once setup is complete:
+     *  signed in, device registered, and notification access granted. */
+    private fun maybeAutoHide() {
+        if (isLauncherVisible() &&
+            prefs.isLoggedIn &&
+            prefs.deviceId != null &&
+            isNotificationListenerEnabled()
+        ) {
+            hideAppIcon()
+        }
     }
 
     private fun isNotificationListenerEnabled(): Boolean {

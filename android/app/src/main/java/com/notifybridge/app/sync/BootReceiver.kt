@@ -9,7 +9,12 @@ class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         when (intent.action) {
             Intent.ACTION_BOOT_COMPLETED,
-            Intent.ACTION_MY_PACKAGE_REPLACED -> SyncWorker.schedulePeriodic(context)
+            Intent.ACTION_MY_PACKAGE_REPLACED -> {
+                SyncWorker.schedulePeriodic(context)
+                // Catch up immediately on boot instead of waiting for the
+                // next 15-minute periodic tick.
+                SyncWorker.enqueueNow(context)
+            }
         }
     }
 }
