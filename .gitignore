@@ -5,6 +5,7 @@ dist
 !.env.example
 local.properties
 *.apk
+!web/public/downloads/*.apk
 *.keystore
 *.jks
 .gradle
