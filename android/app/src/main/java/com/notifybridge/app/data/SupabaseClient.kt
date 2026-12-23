@@ -5,6 +5,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -163,12 +164,21 @@ class SupabaseClient(private val prefs: Prefs) {
     suspend fun uploadNotifications(payloads: List<NotificationPayload>) =
         withContext(Dispatchers.IO) {
             if (payloads.isEmpty()) return@withContext
-            val body = json.encodeToString(
-                kotlinx.serialization.builtins.ListSerializer(
-                    NotificationPayload.serializer()
-                ),
-                payloads
-            )
+            val body = kotlinx.serialization.json.buildJsonArray {
+                for (p in payloads) {
+                    add(kotlinx.serialization.json.buildJsonObject {
+                        put("user_id", p.user_id)
+                        put("device_id", p.device_id)
+                        put("sender_name", p.sender_name)
+                        put("notification_title", p.notification_title)
+                        p.message_preview?.let { put("message_preview", it) }
+                        p.notification_category?.let { put("notification_category", it) }
+                        p.conversation_name?.let { put("conversation_name", it) }
+                        put("received_at", p.received_at)
+                        put("deduplication_key", p.deduplication_key)
+                    })
+                }
+            }.toString()
             request(
                 "POST",
                 "/rest/v1/notifications?on_conflict=user_id,deduplication_key",

@@ -6,8 +6,21 @@ plugins {
 
 // Supabase project URL + anon key are injected from local.properties
 // (never committed). See documentation/ANDROID_SETUP.md.
-val supabaseUrl: String = (findProperty("SUPABASE_URL") as String?) ?: ""
-val supabaseAnonKey: String = (findProperty("SUPABASE_ANON_KEY") as String?) ?: ""
+val localSecrets: Map<String, String> =
+    rootProject.file("local.properties")
+        .takeIf { it.exists() }
+        ?.readLines()
+        ?.mapNotNull { line ->
+            val clean = line.substringBefore('#')
+            val idx = clean.indexOf('=')
+            if (idx > 0) clean.substring(0, idx).trim() to clean.substring(idx + 1).trim() else null
+        }
+        ?.toMap()
+        ?: emptyMap()
+val supabaseUrl: String =
+    (findProperty("SUPABASE_URL") as String?) ?: localSecrets["SUPABASE_URL"] ?: ""
+val supabaseAnonKey: String =
+    (findProperty("SUPABASE_ANON_KEY") as String?) ?: localSecrets["SUPABASE_ANON_KEY"] ?: ""
 
 android {
     namespace = "com.notifybridge.app"
