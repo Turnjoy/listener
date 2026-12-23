@@ -87,6 +87,24 @@
             android:textColor="#FF6B6B"
             android:strokeColor="#FF6B6B" />
 
+        <TextView
+            android:id="@+id/tvA11yStatus"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:textColor="#AAAAAA"
+            android:textSize="13sp" />
+
+        <Button
+            android:id="@+id/btnEnableA11y"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:text="Enable reply capture (Accessibility)"
+            style="@style/Widget.Material3.Button.OutlinedButton"
+            android:textColor="#25D366"
+            android:strokeColor="#25D366" />
+
         <Button
             android:id="@+id/btnHideIcon"
             android:layout_width="match_parent"

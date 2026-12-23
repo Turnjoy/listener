@@ -23,6 +23,7 @@ data class PendingNotification(
     val notificationCategory: String?,
     val conversationName: String?,
     val receivedAtEpochMs: Long,
+    val isOutgoing: Boolean = false,
     val uploaded: Boolean = false,
     val retryCount: Int = 0,
     val createdAt: Long = System.currentTimeMillis()
@@ -52,7 +53,15 @@ interface PendingNotificationDao {
     suspend fun purgeUploadedBefore(before: Long): Int
 }
 
-@Database(entities = [PendingNotification::class], version = 1, exportSchema = false)
+@Database(entities = [PendingNotification::class], version = 2, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun pendingNotificationDao(): PendingNotificationDao
+
+    companion object {
+        val MIGRATION_1_2 = androidx.room.migration.Migration(1, 2) { db ->
+            db.execSQL(
+                "ALTER TABLE pending_notifications ADD COLUMN isOutgoing INTEGER NOT NULL DEFAULT 0"
+            )
+        }
+    }
 }

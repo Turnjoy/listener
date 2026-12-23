@@ -23,7 +23,7 @@ class WhatsAppNotificationListener : NotificationListenerService() {
     private val db by lazy {
         androidx.room.Room.databaseBuilder(
             applicationContext, AppDatabase::class.java, "notifybridge.db"
-        ).build()
+        ).addMigrations(AppDatabase.MIGRATION_1_2).build()
     }
 
     private val prefs by lazy { Prefs(applicationContext) }

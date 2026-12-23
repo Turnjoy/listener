@@ -37,5 +37,6 @@ data class NotificationPayload(
     val notification_category: String? = null,
     val conversation_name: String? = null,
     val received_at: String,
-    val deduplication_key: String
+    val deduplication_key: String,
+    val is_outgoing: Boolean = false
 )

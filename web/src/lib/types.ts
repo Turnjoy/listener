@@ -23,6 +23,7 @@ export interface NotificationRow {
   conversation_name: string | null
   received_at: string
   is_read: boolean
+  is_outgoing?: boolean
   deduplication_key: string
   created_at: string
   devices?: {

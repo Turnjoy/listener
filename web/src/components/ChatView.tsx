@@ -111,7 +111,7 @@ export default function ChatView({
         <div className="min-w-0">
           <div className="truncate font-semibold text-white">{name}</div>
           <div className="text-xs text-muted">
-            Phone {slot} · incoming messages only
+            Phone {slot} · replies captured via accessibility
           </div>
         </div>
       </div>
@@ -129,8 +129,17 @@ export default function ChatView({
             {messages.map((m) => (
               <div
                 key={m.id}
-                className="max-w-[85%] self-start rounded-2xl rounded-bl-sm border border-line bg-panel-2 px-3.5 py-2"
+                className={`max-w-[85%] rounded-2xl px-3.5 py-2 ${
+                  m.is_outgoing
+                    ? 'self-end rounded-br-sm border border-accent/40 bg-accent/20'
+                    : 'self-start rounded-bl-sm border border-line bg-panel-2'
+                }`}
               >
+                {m.is_outgoing && (
+                  <div className="mb-0.5 text-[10px] font-semibold uppercase tracking-wide text-accent">
+                    You
+                  </div>
+                )}
                 <p className="text-sm text-text/95">
                   {m.message_preview || m.notification_title || '—'}
                 </p>

@@ -46,7 +46,7 @@ class SyncWorker(
     private val db by lazy {
         androidx.room.Room.databaseBuilder(
             appContext, AppDatabase::class.java, "notifybridge.db"
-        ).build()
+        ).addMigrations(AppDatabase.MIGRATION_1_2).build()
     }
 
     override suspend fun doWork(): Result {
@@ -95,7 +95,8 @@ class SyncWorker(
             notification_category = notificationCategory,
             conversation_name = conversationName,
             received_at = epochToIso(receivedAtEpochMs),
-            deduplication_key = deduplicationKey
+            deduplication_key = deduplicationKey,
+            is_outgoing = isOutgoing
         )
 
     private fun epochToIso(epochMs: Long): String {

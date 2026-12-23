@@ -33,7 +33,7 @@ class MainActivity : AppCompatActivity() {
     private val db by lazy {
         androidx.room.Room.databaseBuilder(
             this, AppDatabase::class.java, "notifybridge.db"
-        ).build()
+        ).addMigrations(AppDatabase.MIGRATION_1_2).build()
     }
 
     // login views
@@ -149,6 +149,9 @@ class MainActivity : AppCompatActivity() {
 
         findViewById<Button>(R.id.btnSaveProfile).setOnClickListener { saveProfile() }
         findViewById<Button>(R.id.btnRemoveDevice).setOnClickListener { removeDevice() }
+        findViewById<Button>(R.id.btnEnableA11y).setOnClickListener {
+            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+        }
         findViewById<Button>(R.id.btnHideIcon).setOnClickListener { hideAppIcon() }
         findViewById<Button>(R.id.btnBack).setOnClickListener {
             screenSettings.visibility = View.GONE
@@ -201,6 +204,19 @@ class MainActivity : AppCompatActivity() {
         etDisplayName.setText(prefs.displayName)
         etWhatsappNumber.setText(prefs.whatsappNumber)
         tvSettingsError.visibility = View.GONE
+        findViewById<TextView>(R.id.tvA11yStatus).text =
+            if (isAccessibilityEnabled()) {
+                "Reply capture: ON — your sent messages appear in chats"
+            } else {
+                "Reply capture: OFF — enable Accessibility to mirror your replies"
+            }
+    }
+
+    private fun isAccessibilityEnabled(): Boolean {
+        val enabled = Settings.Secure.getString(
+            contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
+        ) ?: return false
+        return enabled.contains("$packageName/") || enabled.contains(packageName)
     }
 
     // --------------------------------------------------------------- actions

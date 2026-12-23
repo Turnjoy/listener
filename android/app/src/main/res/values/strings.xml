@@ -4,4 +4,5 @@
     <string name="listener_label">NotifyBridge collector</string>
     <string name="channel_sync_name">Sync status</string>
     <string name="channel_sync_desc">Notifications about NotifyBridge background sync</string>
+    <string name="a11y_service_desc">Reads WhatsApp chats to capture messages you send, so your dashboard shows both sides of the conversation.</string>
 </resources>

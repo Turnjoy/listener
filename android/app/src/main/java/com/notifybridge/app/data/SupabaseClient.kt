@@ -189,6 +189,7 @@ class SupabaseClient(private val prefs: Prefs) {
                         p.conversation_name?.let { put("conversation_name", it) }
                         put("received_at", p.received_at)
                         put("deduplication_key", p.deduplication_key)
+                        put("is_outgoing", p.is_outgoing)
                     })
                 }
             }.toString()

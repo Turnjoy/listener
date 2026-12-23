@@ -321,7 +321,8 @@ export default function Dashboard({
           conversations.map((c) => {
             const dev = devices.find((d) => d.id === c.deviceId)
             const slot = dev?.slot_number ?? 0
-            const preview = c.last.message_preview || c.last.notification_title || ''
+            const rawPreview = c.last.message_preview || c.last.notification_title || ''
+            const preview = c.last.is_outgoing ? `You: ${rawPreview}` : rawPreview
             return (
               <button
                 key={c.key}
