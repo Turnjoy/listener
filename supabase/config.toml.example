@@ -1,0 +1,10 @@
+# Example Supabase config. In the Supabase dashboard:
+#   Project Settings → API gives you URL + anon key.
+#   Authentication → enable Email provider (confirm-email optional).
+#   Database → SQL Editor → paste migrations in order.
+#
+# Realtime is enabled for public.notifications by migration 0002.
+#
+# Recommended dashboard settings:
+#   - Auth → Email: keep "Confirm email" ON for security.
+#   - Auth → URL Configuration: set Site URL to your Cloudflare Pages domain.

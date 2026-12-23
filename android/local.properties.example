@@ -1,0 +1,4 @@
+# Copy this file to local.properties and fill in your Supabase project values.
+# local.properties is git-ignored and must never be committed.
+SUPABASE_URL=https://YOUR-PROJECT-REF.supabase.co
+SUPABASE_ANON_KEY=YOUR_SUPABASE_ANON_KEY

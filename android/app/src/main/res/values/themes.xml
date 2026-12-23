@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.NotifyBridge" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">#25D366</item>
+        <item name="colorOnPrimary">#FFFFFF</item>
+        <item name="colorPrimaryContainer">#0B3D2E</item>
+        <item name="colorSurface">#121212</item>
+        <item name="colorOnSurface">#E8E8E8</item>
+        <item name="android:statusBarColor">#121212</item>
+        <item name="android:navigationBarColor">#121212</item>
+    </style>
+</resources>

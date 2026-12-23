@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Widget.NotifyBridge.Button.Primary" parent="Widget.Material3.Button">
+        <item name="backgroundTint">#25D366</item>
+        <item name="android:textColor">#FFFFFF</item>
+    </style>
+    <style name="Widget.NotifyBridge.Button.Outline" parent="Widget.Material3.Button.OutlinedButton">
+        <item name="strokeColor">#25D366</item>
+        <item name="android:textColor">#25D366</item>
+    </style>
+</resources>

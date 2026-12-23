@@ -1,0 +1,237 @@
+package com.notifybridge.app.data
+
+import com.notifybridge.app.BuildConfig
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
+import java.util.concurrent.TimeUnit
+
+class SupabaseException(message: String, val code: String? = null) : Exception(message)
+
+/**
+ * Minimal Supabase client over OkHttp: GoTrue auth + PostgREST + one RPC.
+ * Only the anon key is embedded (BuildConfig); user JWTs are stored encrypted.
+ */
+class SupabaseClient(private val prefs: Prefs) {
+
+    private val client = OkHttpClient.Builder()
+        .connectTimeout(15, TimeUnit.SECONDS)
+        .readTimeout(20, TimeUnit.SECONDS)
+        .build()
+
+    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+    private val JSON = "application/json".toMediaType()
+
+    // ------------------------------------------------------------------ auth
+
+    suspend fun signUp(email: String, password: String) = withContext(Dispatchers.IO) {
+        val resp = request(
+            "POST", "/auth/v1/signup",
+            body = buildJsonObject {
+                put("email", email); put("password", password)
+            }.toString(),
+            auth = false
+        )
+        // signup returns either a session or just { user: {...} }.
+        val obj = json.parseToJsonElement(resp).jsonObject
+        val sessionJson = obj["access_token"]?.jsonPrimitive?.content?.let {
+            resp
+        } ?: run {
+            // No session yet (email confirmation required) — user must sign in.
+            null
+        }
+        sessionJson?.let { persistSession(it) }
+        obj["user"]?.jsonObject?.get("id")?.jsonPrimitive?.content
+            ?: prefs.userId
+    }
+
+    suspend fun signIn(email: String, password: String) = withContext(Dispatchers.IO) {
+        val resp = request(
+            "POST", "/auth/v1/token?grant_type=password",
+            body = buildJsonObject {
+                put("email", email); put("password", password)
+            }.toString(),
+            auth = false
+        )
+        persistSession(resp)
+        prefs.userId
+            ?: throw SupabaseException("Sign-in succeeded but no user id returned")
+    }
+
+    /** Returns a valid access token, refreshing if expired/near-expiry. */
+    private suspend fun validAccessToken(): String {
+        val token = prefs.accessToken ?: throw SupabaseException("Not signed in", "AUTH")
+        if (prefs.tokenExpiresAt - System.currentTimeMillis() > 60_000) return token
+
+        val refresh = prefs.refreshToken
+            ?: throw SupabaseException("Session expired; sign in again", "AUTH")
+        val resp = request(
+            "POST", "/auth/v1/token?grant_type=refresh_token",
+            body = buildJsonObject { put("refresh_token", refresh) }.toString(),
+            auth = false
+        )
+        return try {
+            persistSession(resp)
+            prefs.accessToken ?: throw SupabaseException("Token refresh failed", "AUTH")
+        } catch (e: SupabaseException) {
+            prefs.clearSession()
+            throw SupabaseException("Session expired; sign in again", "AUTH")
+        }
+    }
+
+    fun signOut() {
+        prefs.clearSession()
+        prefs.clearDeviceRegistration()
+    }
+
+    private fun persistSession(resp: String) {
+        val session = json.decodeFromString<AuthSession>(resp)
+        prefs.accessToken = session.access_token
+        session.refresh_token?.let { prefs.refreshToken = it }
+        session.expires_in?.let {
+            prefs.tokenExpiresAt = System.currentTimeMillis() + it * 1000
+        }
+        session.user?.id?.let { prefs.userId = it }
+    }
+
+    // ------------------------------------------------------------- devices
+
+    /** Registers this installation; returns assigned DeviceRow. Throws SLOTS_FULL. */
+    suspend fun registerDevice(): DeviceRow = withContext(Dispatchers.IO) {
+        val resp = request(
+            "POST", "/rest/v1/rpc/register_device",
+            body = buildJsonObject {
+                put("p_installation_id", prefs.installationId)
+                put("p_platform", "android")
+            }.toString()
+        )
+        json.decodeFromString<DeviceRow>(resp)
+    }
+
+    suspend fun updateDeviceProfile(displayName: String, whatsappNumber: String) =
+        withContext(Dispatchers.IO) {
+            val deviceId = prefs.deviceId ?: return@withContext
+            request(
+                "PATCH", "/rest/v1/devices?id=eq.$deviceId",
+                body = buildJsonObject {
+                    put("display_name", displayName)
+                    put("whatsapp_number", whatsappNumber)
+                }.toString(),
+                prefer = "return=minimal"
+            )
+            prefs.displayName = displayName
+            prefs.whatsappNumber = whatsappNumber
+        }
+
+    suspend fun heartbeat() = withContext(Dispatchers.IO) {
+        val deviceId = prefs.deviceId ?: return@withContext
+        runCatching {
+            request(
+                "PATCH", "/rest/v1/devices?id=eq.$deviceId",
+                body = buildJsonObject {
+                    put("last_seen_at", nowIso())
+                    put("last_sync_at", nowIso())
+                }.toString(),
+                prefer = "return=minimal"
+            )
+        }
+        prefs.lastSyncAt = System.currentTimeMillis()
+    }
+
+    suspend fun removeDevice() = withContext(Dispatchers.IO) {
+        val deviceId = prefs.deviceId ?: return@withContext
+        request("DELETE", "/rest/v1/devices?id=eq.$deviceId")
+        prefs.clearDeviceRegistration()
+    }
+
+    // --------------------------------------------------------- notifications
+
+    /** Batch-insert payloads; duplicates ignored via unique (user_id, dedup_key). */
+    suspend fun uploadNotifications(payloads: List<NotificationPayload>) =
+        withContext(Dispatchers.IO) {
+            if (payloads.isEmpty()) return@withContext
+            val body = json.encodeToString(
+                kotlinx.serialization.builtins.ListSerializer(
+                    NotificationPayload.serializer()
+                ),
+                payloads
+            )
+            request(
+                "POST",
+                "/rest/v1/notifications?on_conflict=user_id,deduplication_key",
+                body = body,
+                prefer = "resolution=ignore-duplicates,return=minimal"
+            )
+        }
+
+    // ------------------------------------------------------------------ http
+
+    private fun nowIso(): String {
+        val fmt = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US)
+        fmt.timeZone = TimeZone.getTimeZone("UTC")
+        return fmt.format(Date())
+    }
+
+    private suspend fun request(
+        method: String,
+        path: String,
+        body: String? = null,
+        auth: Boolean = true,
+        prefer: String? = null
+    ): String = withContext(Dispatchers.IO) {
+        val bearer = if (auth) validAccessToken() else null
+        rawRequest(method, path, body, bearer, prefer)
+    }
+
+    private fun rawRequest(
+        method: String,
+        path: String,
+        body: String?,
+        bearer: String?,
+        prefer: String?
+    ): String {
+        if (BuildConfig.SUPABASE_URL.isBlank() || BuildConfig.SUPABASE_ANON_KEY.isBlank()) {
+            throw SupabaseException(
+                "Supabase is not configured. See android/local.properties.example"
+            )
+        }
+        val req = Request.Builder()
+            .url(BuildConfig.SUPABASE_URL.trimEnd('/') + path)
+            .header("apikey", BuildConfig.SUPABASE_ANON_KEY)
+            .header("Content-Type", "application/json")
+            .apply {
+                if (bearer != null) header("Authorization", "Bearer $bearer")
+                if (prefer != null) header("Prefer", prefer)
+            }
+            .method(method, body?.toRequestBody(JSON))
+            .build()
+
+        client.newCall(req).execute().use { resp ->
+            val text = resp.body?.string().orEmpty()
+            if (!resp.isSuccessful) {
+                if (text.contains("SLOTS_FULL")) {
+                    throw SupabaseException("All 3 device slots are registered", "SLOTS_FULL")
+                }
+                if (resp.code == 401 && bearer != null) {
+                    prefs.clearSession()
+                    throw SupabaseException("Session expired; sign in again", "AUTH")
+                }
+                throw SupabaseException("HTTP ${resp.code}: ${text.take(200)}")
+            }
+            return text
+        }
+    }
+}
