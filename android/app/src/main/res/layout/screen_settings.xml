@@ -88,6 +88,16 @@
             android:strokeColor="#FF6B6B" />
 
         <Button
+            android:id="@+id/btnHideIcon"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:text="Hide app icon from app drawer"
+            style="@style/Widget.Material3.Button.OutlinedButton"
+            android:textColor="#FFB74D"
+            android:strokeColor="#FFB74D" />
+
+        <Button
             android:id="@+id/btnBack"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

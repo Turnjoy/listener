@@ -3,13 +3,7 @@ package com.notifybridge.app.data
 import com.notifybridge.app.BuildConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.buildJsonArray
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
-import kotlinx.serialization.json.put
+import kotlinx.serialization.json.*
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -99,13 +93,16 @@ class SupabaseClient(private val prefs: Prefs) {
     }
 
     private fun persistSession(resp: String) {
-        val session = json.decodeFromString<AuthSession>(resp)
-        prefs.accessToken = session.access_token
-        session.refresh_token?.let { prefs.refreshToken = it }
-        session.expires_in?.let {
+        val obj = json.parseToJsonElement(resp).jsonObject
+        val accessToken = obj["access_token"]?.jsonPrimitive?.content ?: return
+        prefs.accessToken = accessToken
+        obj["refresh_token"]?.jsonPrimitive?.content?.let { prefs.refreshToken = it }
+        obj["expires_in"]?.jsonPrimitive?.longOrNull?.let {
             prefs.tokenExpiresAt = System.currentTimeMillis() + it * 1000
         }
-        session.user?.id?.let { prefs.userId = it }
+        obj["user"]?.jsonObject?.let { userObj ->
+            userObj["id"]?.jsonPrimitive?.content?.let { prefs.userId = it }
+        }
     }
 
     // ------------------------------------------------------------- devices
@@ -119,7 +116,23 @@ class SupabaseClient(private val prefs: Prefs) {
                 put("p_platform", "android")
             }.toString()
         )
-        json.decodeFromString<DeviceRow>(resp)
+        val element = json.parseToJsonElement(resp)
+        val obj = if (element is kotlinx.serialization.json.JsonArray) {
+            element.firstOrNull()?.jsonObject ?: throw SupabaseException("Empty response")
+        } else {
+            element.jsonObject
+        }
+        DeviceRow(
+            id = obj["id"]?.jsonPrimitive?.content ?: "",
+            user_id = obj["user_id"]?.jsonPrimitive?.content,
+            installation_id = obj["installation_id"]?.jsonPrimitive?.content,
+            slot_number = obj["slot_number"]?.jsonPrimitive?.intOrNull ?: 1,
+            display_name = obj["display_name"]?.jsonPrimitive?.content ?: "",
+            whatsapp_number = obj["whatsapp_number"]?.jsonPrimitive?.content ?: "",
+            platform = obj["platform"]?.jsonPrimitive?.content ?: "android",
+            last_seen_at = obj["last_seen_at"]?.jsonPrimitive?.content,
+            last_sync_at = obj["last_sync_at"]?.jsonPrimitive?.content
+        )
     }
 
     suspend fun updateDeviceProfile(displayName: String, whatsappNumber: String) =

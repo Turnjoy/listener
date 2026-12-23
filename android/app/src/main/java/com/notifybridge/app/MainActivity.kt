@@ -149,6 +149,19 @@ class MainActivity : AppCompatActivity() {
 
         findViewById<Button>(R.id.btnSaveProfile).setOnClickListener { saveProfile() }
         findViewById<Button>(R.id.btnRemoveDevice).setOnClickListener { removeDevice() }
+        findViewById<Button>(R.id.btnHideIcon).setOnClickListener {
+            val componentName = android.content.ComponentName(this, MainActivity::class.java)
+            packageManager.setComponentEnabledSetting(
+                componentName,
+                android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                android.content.pm.PackageManager.DONT_KILL_APP
+            )
+            Toast.makeText(
+                this,
+                "App icon hidden! To open settings again, go to Android Settings > Apps > NotifyBridge",
+                Toast.LENGTH_LONG
+            ).show()
+        }
         findViewById<Button>(R.id.btnBack).setOnClickListener {
             screenSettings.visibility = View.GONE
             screenHome.visibility = View.VISIBLE
