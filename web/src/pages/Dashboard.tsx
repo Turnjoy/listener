@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import { chatKey, chatName } from '../lib/chat'
 import type { Device, NotificationRow, Section } from '../lib/types'
 import { isOnline, relativeTime } from '../lib/format'
-import MessageCard from '../components/MessageCard'
+import ChatView from '../components/ChatView'
 
 const PAGE_SIZE = 30
 
@@ -26,6 +27,7 @@ export default function Dashboard({
   const [search, setSearch] = useState('')
   const [unreadOnly, setUnreadOnly] = useState(false)
   const [error, setError] = useState('')
+  const [openChat, setOpenChat] = useState<{ deviceId: string; name: string } | null>(null)
   const offsetRef = useRef(0)
 
   const deviceIdsForSlot = useMemo(() => {
@@ -178,23 +180,6 @@ export default function Dashboard({
     }
   }, [slotFilter, unreadOnly, search, devices, onUnreadChange])
 
-  const toggleRead = async (id: string, read: boolean) => {
-    setMessages((prev) =>
-      prev.map((m) => (m.id === id ? { ...m, is_read: read } : m))
-    )
-    const { error } = await supabase
-      .from('notifications')
-      .update({ is_read: read })
-      .eq('id', id)
-    if (error) {
-      setMessages((prev) =>
-        prev.map((m) => (m.id === id ? { ...m, is_read: !read } : m))
-      )
-    } else {
-      fetchCounts()
-    }
-  }
-
   const markAllRead = async () => {
     const { error } = await supabase
       .from('notifications')
@@ -212,10 +197,45 @@ export default function Dashboard({
     setLoadingMore(false)
   }
 
+  // Group loaded messages into conversations (per device + chat name).
+  // messages arrive newest-first, so the first row seen per group is latest.
+  const conversations = useMemo(() => {
+    const map = new Map<
+      string,
+      { deviceId: string; name: string; last: NotificationRow; unread: number; count: number }
+    >()
+    for (const n of messages) {
+      const key = chatKey(n)
+      const g = map.get(key)
+      if (g) {
+        g.count += 1
+        if (!n.is_read) g.unread += 1
+      } else {
+        map.set(key, { deviceId: n.device_id, name: chatName(n), last: n, unread: n.is_read ? 0 : 1, count: 1 })
+      }
+    }
+    return [...map.entries()]
+      .map(([key, g]) => ({ key, ...g }))
+      .sort((a, b) => b.last.received_at.localeCompare(a.last.received_at))
+  }, [messages])
+
   const phoneSlots = [1, 2, 3].map((s) => ({
     slot: s,
     device: devices.find((d) => d.slot_number === s),
   }))
+
+  if (openChat) {
+    const dev = devices.find((d) => d.id === openChat.deviceId)
+    return (
+      <ChatView
+        deviceId={openChat.deviceId}
+        name={openChat.name}
+        slot={dev?.slot_number ?? 0}
+        onBack={() => setOpenChat(null)}
+        onRead={fetchCounts}
+      />
+    )
+  }
 
   return (
     <div className="mx-auto w-full max-w-3xl px-4 pb-24 pt-5 md:pb-8">
@@ -291,16 +311,48 @@ export default function Dashboard({
           <p className="py-10 text-center text-sm text-muted">Loading…</p>
         ) : error ? (
           <p className="py-10 text-center text-sm text-danger">{error}</p>
-        ) : messages.length === 0 ? (
+        ) : conversations.length === 0 ? (
           <p className="py-10 text-center text-sm text-muted">
             {search || unreadOnly
               ? 'No messages match.'
               : 'No messages yet. Install the collector app on your phones and enable notification access.'}
           </p>
         ) : (
-          messages.map((n) => (
-            <MessageCard key={n.id} n={n} onToggleRead={toggleRead} />
-          ))
+          conversations.map((c) => {
+            const dev = devices.find((d) => d.id === c.deviceId)
+            const slot = dev?.slot_number ?? 0
+            const preview = c.last.message_preview || c.last.notification_title || ''
+            return (
+              <button
+                key={c.key}
+                onClick={() => setOpenChat({ deviceId: c.deviceId, name: c.name })}
+                className="flex w-full items-center gap-3 rounded-xl border border-line bg-panel p-4 text-left transition-colors hover:border-accent/40"
+              >
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-accent/15 text-lg font-bold text-accent">
+                  {c.name.charAt(0).toUpperCase()}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2">
+                    <span className="truncate font-semibold text-white">{c.name}</span>
+                    {c.unread > 0 && (
+                      <span className="rounded-full bg-accent px-1.5 py-0.5 text-[10px] font-bold text-charcoal">
+                        {c.unread}
+                      </span>
+                    )}
+                  </div>
+                  <div className="mt-0.5 truncate text-sm text-muted">
+                    {preview}
+                  </div>
+                  <div className="mt-0.5 text-xs text-muted">
+                    Phone {slot} · {c.count} message{c.count === 1 ? '' : 's'}
+                  </div>
+                </div>
+                <span className="shrink-0 text-xs text-muted">
+                  {relativeTime(c.last.received_at)}
+                </span>
+              </button>
+            )
+          })
         )}
       </div>
 
