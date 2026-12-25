@@ -23,7 +23,7 @@ class WhatsAppNotificationListener : NotificationListenerService() {
     private val db by lazy {
         androidx.room.Room.databaseBuilder(
             applicationContext, AppDatabase::class.java, "notifybridge.db"
-        ).addMigrations(AppDatabase.MIGRATION_1_2).build()
+        ).addMigrations(*AppDatabase.ALL_MIGRATIONS).build()
     }
 
     private val prefs by lazy { Prefs(applicationContext) }
@@ -36,6 +36,7 @@ class WhatsAppNotificationListener : NotificationListenerService() {
     override fun onNotificationPosted(sbn: StatusBarNotification) {
         val parsed = NotificationParser.parse(sbn) ?: return
         if (!prefs.collectionEnabled) return
+        if (!prefs.isAppEnabled(parsed.packageName)) return
         val userId = prefs.userId ?: return
         val deviceId = prefs.deviceId ?: return
 
@@ -52,7 +53,15 @@ class WhatsAppNotificationListener : NotificationListenerService() {
                     messagePreview = parsed.messagePreview,
                     notificationCategory = parsed.notificationCategory,
                     conversationName = parsed.conversationName,
-                    receivedAtEpochMs = parsed.postTime
+                    receivedAtEpochMs = parsed.postTime,
+                    isOutgoing = false,
+                    appPackage = parsed.packageName,
+                    appName = parsed.appName,
+                    category = parsed.category,
+                    conversationKey = parsed.conversationKey,
+                    isGroup = parsed.isGroup,
+                    origin = "notification",
+                    activityCategory = parsed.activityCategory
                 )
             )
             if (rowId >= 0) {

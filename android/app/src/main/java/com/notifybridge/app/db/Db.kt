@@ -24,6 +24,13 @@ data class PendingNotification(
     val conversationName: String?,
     val receivedAtEpochMs: Long,
     val isOutgoing: Boolean = false,
+    val appPackage: String = "com.whatsapp",
+    val appName: String = "WhatsApp",
+    val category: String = "message",
+    val conversationKey: String = "",
+    val isGroup: Boolean = false,
+    val origin: String = "notification",
+    val activityCategory: String? = null,
     val uploaded: Boolean = false,
     val retryCount: Int = 0,
     val createdAt: Long = System.currentTimeMillis()
@@ -53,7 +60,7 @@ interface PendingNotificationDao {
     suspend fun purgeUploadedBefore(before: Long): Int
 }
 
-@Database(entities = [PendingNotification::class], version = 2, exportSchema = false)
+@Database(entities = [PendingNotification::class], version = 4, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun pendingNotificationDao(): PendingNotificationDao
 
@@ -63,5 +70,17 @@ abstract class AppDatabase : RoomDatabase() {
                 "ALTER TABLE pending_notifications ADD COLUMN isOutgoing INTEGER NOT NULL DEFAULT 0"
             )
         }
+        val MIGRATION_2_3 = androidx.room.migration.Migration(2, 3) { db ->
+            db.execSQL("ALTER TABLE pending_notifications ADD COLUMN appPackage TEXT NOT NULL DEFAULT 'com.whatsapp'")
+            db.execSQL("ALTER TABLE pending_notifications ADD COLUMN appName TEXT NOT NULL DEFAULT 'WhatsApp'")
+            db.execSQL("ALTER TABLE pending_notifications ADD COLUMN category TEXT NOT NULL DEFAULT 'message'")
+            db.execSQL("ALTER TABLE pending_notifications ADD COLUMN conversationKey TEXT NOT NULL DEFAULT ''")
+            db.execSQL("ALTER TABLE pending_notifications ADD COLUMN isGroup INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("ALTER TABLE pending_notifications ADD COLUMN origin TEXT NOT NULL DEFAULT 'notification'")
+        }
+        val MIGRATION_3_4 = androidx.room.migration.Migration(3, 4) { db ->
+            db.execSQL("ALTER TABLE pending_notifications ADD COLUMN activityCategory TEXT")
+        }
+        val ALL_MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
     }
 }

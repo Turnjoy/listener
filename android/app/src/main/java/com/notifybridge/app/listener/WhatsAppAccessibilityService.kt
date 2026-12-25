@@ -4,6 +4,7 @@ import android.accessibilityservice.AccessibilityService
 import android.graphics.Rect
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import com.notifybridge.app.apps.AppRegistry
 import com.notifybridge.app.data.Prefs
 import com.notifybridge.app.db.AppDatabase
 import com.notifybridge.app.db.PendingNotification
@@ -31,7 +32,7 @@ class WhatsAppAccessibilityService : AccessibilityService() {
     private val db by lazy {
         androidx.room.Room.databaseBuilder(
             applicationContext, AppDatabase::class.java, "notifybridge.db"
-        ).addMigrations(AppDatabase.MIGRATION_1_2).build()
+        ).addMigrations(*AppDatabase.ALL_MIGRATIONS).build()
     }
 
     private val prefs by lazy { Prefs(applicationContext) }
@@ -109,7 +110,13 @@ class WhatsAppAccessibilityService : AccessibilityService() {
                         notificationCategory = "msg",
                         conversationName = chat,
                         receivedAtEpochMs = receivedAt,
-                        isOutgoing = true
+                        isOutgoing = true,
+                        appPackage = pkg,
+                        appName = AppRegistry.info(pkg)?.name ?: "WhatsApp",
+                        category = "message",
+                        conversationKey = NotificationParser.conversationKey(pkg, null, chat),
+                        isGroup = false,
+                        origin = "accessibility"
                     )
                 )
                 if (rowId >= 0) SyncWorker.enqueueNow(applicationContext)

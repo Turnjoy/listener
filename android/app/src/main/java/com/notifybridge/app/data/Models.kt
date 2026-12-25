@@ -38,5 +38,13 @@ data class NotificationPayload(
     val conversation_name: String? = null,
     val received_at: String,
     val deduplication_key: String,
-    val is_outgoing: Boolean = false
+    val is_outgoing: Boolean = false,
+    val app_package: String = "com.whatsapp",
+    val app_name: String = "WhatsApp",
+    val category: String = "message",
+    val conversation_key: String = "",
+    val is_group: Boolean = false,
+    val origin: String = "notification",
+    val account_label: String? = null,
+    val activity_category: String? = null
 )

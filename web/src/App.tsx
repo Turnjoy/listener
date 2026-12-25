@@ -3,17 +3,14 @@ import type { Session } from '@supabase/supabase-js'
 import { supabase } from './lib/supabase'
 import type { Section } from './lib/types'
 import Nav from './components/Nav'
+import Dashboard from './components/Dashboard'
 import Login from './pages/Login'
-import Dashboard from './pages/Dashboard'
-import Devices from './pages/Devices'
-import Settings from './pages/Settings'
 
 export default function App() {
   const [session, setSession] = useState<Session | null>(null)
   const [loading, setLoading] = useState(true)
-  const [section, setSection] = useState<Section>('all')
+  const [section, setSection] = useState<Section>('conversations')
   const [online, setOnline] = useState(navigator.onLine)
-  const [unread, setUnread] = useState(0)
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
@@ -39,7 +36,7 @@ export default function App() {
 
   const signOut = useCallback(async () => {
     await supabase.auth.signOut()
-    setSection('all')
+    setSection('conversations')
   }, [])
 
   if (loading) {
@@ -61,19 +58,23 @@ export default function App() {
 
   return (
     <div className="flex h-full">
-      <Nav section={section} onChange={setSection} unread={unread} />
+      <Nav section={section} onChange={setSection} unread={0} />
       <main className="flex-1 overflow-y-auto">
         {!online && (
           <div className="sticky top-0 z-10 bg-[#2a2100] px-4 py-2 text-center text-xs text-[#ffd166]">
             Offline — realtime updates paused
           </div>
         )}
-        {section === 'devices' ? (
-          <Devices />
-        ) : section === 'settings' ? (
-          <Settings onSignOut={signOut} />
-        ) : (
-          <Dashboard section={section} online={online} onUnreadChange={setUnread} />
+        <Dashboard page={section} sessionUserId={session.user?.id ?? null} />
+        {section === 'settings' && (
+          <div className="mx-auto max-w-6xl px-4 pb-16">
+            <button
+              onClick={signOut}
+              className="rounded-lg border border-line bg-panel px-4 py-2 text-sm text-muted hover:text-text"
+            >
+              Sign out
+            </button>
+          </div>
         )}
       </main>
     </div>

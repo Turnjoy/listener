@@ -1,10 +1,10 @@
 import type { Section } from '../lib/types'
 
 const ITEMS: { id: Section; label: string; short: string }[] = [
-  { id: 'all', label: 'All Messages', short: 'All' },
-  { id: 'phone1', label: 'Phone 1', short: 'P1' },
-  { id: 'phone2', label: 'Phone 2', short: 'P2' },
-  { id: 'phone3', label: 'Phone 3', short: 'P3' },
+  { id: 'conversations', label: 'Conversations', short: 'Chats' },
+  { id: 'activity', label: 'Social Activity', short: 'Activity' },
+  { id: 'archived', label: 'Archived', short: 'Archive' },
+  { id: 'apps', label: 'Applications', short: 'Apps' },
   { id: 'devices', label: 'Device Management', short: 'Devices' },
   { id: 'settings', label: 'Settings', short: 'Settings' },
 ]
@@ -34,7 +34,7 @@ export default function Nav({
             }`}
           >
             {item.label}
-            {item.id === 'all' && unread > 0 && (
+            {item.id === 'conversations' && unread > 0 && (
               <span className="ml-2 rounded-full bg-accent px-1.5 py-0.5 text-[10px] font-bold text-charcoal">
                 {unread}
               </span>
@@ -55,7 +55,7 @@ export default function Nav({
               }`}
             >
               {item.short}
-              {item.id === 'all' && unread > 0 && (
+              {item.id === 'conversations' && unread > 0 && (
                 <span className="ml-1 rounded-full bg-accent px-1 text-[9px] font-bold text-charcoal">
                   {unread}
                 </span>

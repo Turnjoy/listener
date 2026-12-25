@@ -12,6 +12,8 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import com.notifybridge.app.BuildConfig
+import com.notifybridge.app.apps.AppRegistry
 import com.notifybridge.app.data.NotificationPayload
 import com.notifybridge.app.data.Prefs
 import com.notifybridge.app.data.SupabaseClient
@@ -46,7 +48,7 @@ class SyncWorker(
     private val db by lazy {
         androidx.room.Room.databaseBuilder(
             appContext, AppDatabase::class.java, "notifybridge.db"
-        ).addMigrations(AppDatabase.MIGRATION_1_2).build()
+        ).addMigrations(*AppDatabase.ALL_MIGRATIONS).build()
     }
 
     override suspend fun doWork(): Result {
@@ -56,7 +58,7 @@ class SyncWorker(
         val dao = db.pendingNotificationDao()
         val batch = dao.pendingBatch(BATCH_SIZE)
         if (batch.isEmpty()) {
-            runCatching { supabase.heartbeat() }
+            runCatching { supabase.heartbeat(BuildConfig.VERSION_NAME, enabledApps()) }
             return Result.success()
         }
 
@@ -67,7 +69,7 @@ class SyncWorker(
         return try {
             supabase.uploadNotifications(payloads)
             dao.markUploaded(batch.map { it.id })
-            runCatching { supabase.heartbeat() }
+            runCatching { supabase.heartbeat(BuildConfig.VERSION_NAME, enabledApps()) }
             prefs.lastError = null
             Result.success()
         } catch (e: Exception) {
@@ -75,6 +77,21 @@ class SyncWorker(
             prefs.lastError = e.message?.take(200)
             if (runAttemptCount < MAX_ATTEMPTS) Result.retry() else Result.success()
         }
+    }
+
+    /** Registry apps that are installed on this phone and not disabled. */
+    private fun enabledApps(): List<String> {
+        val pm = applicationContext.packageManager
+        return AppRegistry.APPS
+            .filter { prefs.isAppEnabled(it.packageName) }
+            .filter { pkg ->
+                runCatching {
+                    @Suppress("DEPRECATION")
+                    pm.getPackageInfo(pkg.packageName, 0)
+                    true
+                }.getOrDefault(false)
+            }
+            .map { it.packageName }
     }
 
     private fun isOnline(): Boolean {
@@ -96,7 +113,14 @@ class SyncWorker(
             conversation_name = conversationName,
             received_at = epochToIso(receivedAtEpochMs),
             deduplication_key = deduplicationKey,
-            is_outgoing = isOutgoing
+            is_outgoing = isOutgoing,
+            app_package = appPackage,
+            app_name = appName,
+            category = category,
+            conversation_key = conversationKey,
+            is_group = isGroup,
+            origin = origin,
+            activity_category = activityCategory
         )
 
     private fun epochToIso(epochMs: Long): String {

@@ -13,3 +13,7 @@ build/
 .idea/
 *.iml
 .cxx/
+
+# build junk
+android/.kotlin/
+gradle-*.zip

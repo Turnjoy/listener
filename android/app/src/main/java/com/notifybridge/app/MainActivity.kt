@@ -7,7 +7,9 @@ import android.os.PowerManager
 import android.provider.Settings
 import android.view.View
 import android.widget.Button
+import android.widget.CheckBox
 import android.widget.EditText
+import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
@@ -15,6 +17,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.Lifecycle
+import com.notifybridge.app.apps.AppRegistry
 import com.notifybridge.app.data.Prefs
 import com.notifybridge.app.data.SupabaseClient
 import com.notifybridge.app.data.SupabaseException
@@ -33,7 +36,7 @@ class MainActivity : AppCompatActivity() {
     private val db by lazy {
         androidx.room.Room.databaseBuilder(
             this, AppDatabase::class.java, "notifybridge.db"
-        ).addMigrations(AppDatabase.MIGRATION_1_2).build()
+        ).addMigrations(*AppDatabase.ALL_MIGRATIONS).build()
     }
 
     // login views
@@ -210,6 +213,43 @@ class MainActivity : AppCompatActivity() {
             } else {
                 "Reply capture: OFF — enable Accessibility to mirror your replies"
             }
+        populateAppList()
+    }
+
+    /** Lists installed supported apps with per-app monitoring toggles. */
+    private fun populateAppList() {
+        val container = findViewById<LinearLayout>(R.id.appListContainer)
+        container.removeAllViews()
+        val pm = packageManager
+        for (app in AppRegistry.APPS) {
+            val installed = runCatching {
+                @Suppress("DEPRECATION")
+                pm.getPackageInfo(app.packageName, 0)
+                true
+            }.getOrDefault(false)
+            if (!installed) continue
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = android.view.Gravity.CENTER_VERTICAL
+                setPadding(0, 10, 0, 10)
+            }
+            val cb = CheckBox(this).apply {
+                isChecked = prefs.isAppEnabled(app.packageName)
+                setOnCheckedChangeListener { _, checked ->
+                    val disabled = prefs.disabledApps.toMutableSet()
+                    if (checked) disabled.remove(app.packageName) else disabled.add(app.packageName)
+                    prefs.disabledApps = disabled
+                }
+            }
+            val label = TextView(this).apply {
+                text = "${app.name}  ·  ${app.storeCategory}"
+                textSize = 14f
+                setTextColor(0xFFE8E8E8.toInt())
+            }
+            row.addView(cb)
+            row.addView(label)
+            container.addView(row)
+        }
     }
 
     private fun isAccessibilityEnabled(): Boolean {

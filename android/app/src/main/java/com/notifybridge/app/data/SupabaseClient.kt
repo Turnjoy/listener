@@ -150,7 +150,10 @@ class SupabaseClient(private val prefs: Prefs) {
             prefs.whatsappNumber = whatsappNumber
         }
 
-    suspend fun heartbeat() = withContext(Dispatchers.IO) {
+    suspend fun heartbeat(
+        appVersion: String? = null,
+        enabledApps: List<String> = emptyList()
+    ) = withContext(Dispatchers.IO) {
         val deviceId = prefs.deviceId ?: return@withContext
         runCatching {
             request(
@@ -158,6 +161,12 @@ class SupabaseClient(private val prefs: Prefs) {
                 body = buildJsonObject {
                     put("last_seen_at", nowIso())
                     put("last_sync_at", nowIso())
+                    appVersion?.let { put("app_version", it) }
+                    if (enabledApps.isNotEmpty()) {
+                        putJsonArray("enabled_apps") {
+                            enabledApps.forEach { add(kotlinx.serialization.json.JsonPrimitive(it)) }
+                        }
+                    }
                 }.toString(),
                 prefer = "return=minimal"
             )
@@ -190,14 +199,25 @@ class SupabaseClient(private val prefs: Prefs) {
                         put("received_at", p.received_at)
                         put("deduplication_key", p.deduplication_key)
                         put("is_outgoing", p.is_outgoing)
+                        put("app_package", p.app_package)
+                        p.app_name.let { put("app_name", it) }
+                        put("category", p.category)
+                        put("conversation_key", p.conversation_key)
+                        put("is_group", p.is_group)
+                        put("origin", p.origin)
+                        p.account_label?.let { put("account_label", it) }
+                        p.activity_category?.let { put("activity_category", it) }
                     })
                 }
             }.toString()
+            // Server-side ingestion: enforces auth.uid(), validates device
+            // ownership, computes conversation keys, and honours deletion
+            // tombstones so stale queued rows cannot resurrect history.
             request(
                 "POST",
-                "/rest/v1/notifications?on_conflict=user_id,deduplication_key",
-                body = body,
-                prefer = "resolution=ignore-duplicates,return=minimal"
+                "/rest/v1/rpc/ingest_notifications",
+                body = buildJsonObject { put("payload", Json.parseToJsonElement(body)) }.toString(),
+                prefer = "return=minimal"
             )
         }
 

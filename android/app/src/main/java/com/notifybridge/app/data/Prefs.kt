@@ -77,6 +77,14 @@ class Prefs(context: Context) {
         get() = sp.getString(K_WA_NUMBER, "") ?: ""
         set(v) = sp.edit().putString(K_WA_NUMBER, v).apply()
 
+    // ---- Per-app monitoring ------------------------------------------
+    /** Packages the user has disabled; everything else is monitored. */
+    var disabledApps: Set<String>
+        get() = sp.getStringSet(K_DISABLED_APPS, emptySet())?.toSet() ?: emptySet()
+        set(v) = sp.edit().putStringSet(K_DISABLED_APPS, v).apply()
+
+    fun isAppEnabled(pkg: String): Boolean = pkg !in disabledApps
+
     // ---- Settings / health ----------------------------------------------
     var collectionEnabled: Boolean
         get() = sp.getBoolean(K_COLLECTION, true)
@@ -115,5 +123,6 @@ class Prefs(context: Context) {
         private const val K_LAST_SYNC = "last_sync_at"
         private const val K_LAST_NOTIF = "last_notification_at"
         private const val K_LAST_ERROR = "last_error"
+        private const val K_DISABLED_APPS = "disabled_apps"
     }
 }

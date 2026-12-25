@@ -23,6 +23,30 @@ class NotificationParserTest {
         assertFalse(NotificationParser.isWhatsAppPackage(null))
         assertFalse(NotificationParser.isWhatsAppPackage("com.whatsapp.plus"))
     }
+
+    @Test
+    fun `registry packages are supported`() {
+        assertTrue(NotificationParser.isSupportedPackage("com.whatsapp"))
+        assertTrue(NotificationParser.isSupportedPackage("org.telegram.messenger"))
+        assertTrue(NotificationParser.isSupportedPackage("com.badoo.mobile"))
+        assertTrue(NotificationParser.isSupportedPackage("com.Slack"))
+    }
+
+    @Test
+    fun `unknown packages are not supported`() {
+        assertFalse(NotificationParser.isSupportedPackage("com.example.random"))
+        assertFalse(NotificationParser.isSupportedPackage(null))
+    }
+
+    @Test
+    fun `conversation key separates apps and accounts`() {
+        val wa = NotificationParser.conversationKey("com.whatsapp", null, "John")
+        val tg = NotificationParser.conversationKey("org.telegram.messenger", null, "John")
+        val waAcct = NotificationParser.conversationKey("com.whatsapp", "work", "John")
+        assertNotEquals(wa, tg)
+        assertNotEquals(wa, waAcct)
+        assertEquals("com.whatsapp||john", wa)
+    }
 }
 
 class DedupTest {

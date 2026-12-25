@@ -1,18 +1,24 @@
 package com.notifybridge.app.listener
 
 import android.service.notification.StatusBarNotification
+import com.notifybridge.app.apps.AppRegistry
 import com.notifybridge.app.listener.Dedup.key as dedupKey
 
 /** Immutable snapshot of what Android exposes about a notification. */
 data class ParsedNotification(
     val packageName: String,
+    val appName: String,
+    val category: String,
     val senderName: String,
     val notificationTitle: String,
     val messagePreview: String?,
     val notificationCategory: String?,
     val conversationName: String?,
+    val isGroup: Boolean,
+    val conversationKey: String,
     val postTime: Long,
-    val deduplicationKey: String
+    val deduplicationKey: String,
+    val activityCategory: String? = null
 )
 
 /**
@@ -25,9 +31,20 @@ object NotificationParser {
 
     fun isWhatsAppPackage(pkg: String?): Boolean = pkg in WHATSAPP_PACKAGES
 
+    /** All packages the registry knows how to classify. */
+    fun isSupportedPackage(pkg: String?): Boolean = AppRegistry.isSupported(pkg)
+
+    /**
+     * Stable conversation identity — MUST match the formula used by
+     * public.ingest_notifications / conversation_summaries in Supabase:
+     *   app_package | account_label | lower(display name)
+     */
+    fun conversationKey(pkg: String, accountLabel: String?, name: String): String =
+        "$pkg|${accountLabel?.trim().orEmpty()}|${name.trim().lowercase()}"
+
     fun parse(sbn: StatusBarNotification): ParsedNotification? {
         val pkg = sbn.packageName ?: return null
-        if (!isWhatsAppPackage(pkg)) return null
+        if (!AppRegistry.isSupported(pkg)) return null
 
         // Skip group summaries / ongoing notifications without content.
         if (sbn.isGroup && sbn.notification.flags and android.app.Notification.FLAG_GROUP_SUMMARY != 0) {
@@ -39,7 +56,7 @@ object NotificationParser {
         val text = extras.getCharSequence(android.app.Notification.EXTRA_TEXT)?.toString()
         val bigText = extras.getCharSequence(android.app.Notification.EXTRA_BIG_TEXT)?.toString()
         val subText = extras.getCharSequence(android.app.Notification.EXTRA_SUB_TEXT)?.toString()
-        val category = sbn.notification.category
+        val androidCategory = sbn.notification.category
 
         // Prefer the richest message text Android exposes (respects the user's
         // "hide sensitive content" setting automatically — if previews are
@@ -54,21 +71,63 @@ object NotificationParser {
 
         if (title.isBlank() && preview.isNullOrBlank()) return null
 
+        val app = AppRegistry.info(pkg) ?: AppRegistry.fallback(pkg)
+        val nbCategory = AppRegistry.categoryFor(androidCategory, app)
+
+        // Group conversation: MessagingStyle with multiple messages, or the
+        // notification belongs to a summary-style group.
+        val isGroup = run {
+            val msgs = try {
+                sbn.notification.extras
+                    .getParcelableArray(android.app.Notification.EXTRA_MESSAGES)
+            } catch (e: Exception) { null }
+            (msgs?.size ?: 0) > 1
+        }
+
+        // Conversation identity uses the same precedence the DB uses:
+        // conversation name -> sender -> title.
+        val convName = conversation?.ifBlank { null } ?: sender
+        val key = conversationKey(pkg, null, convName)
+
         val postTime = sbn.postTime
-        val key = dedupKey(
-            listOf(pkg, postTime.toString(), title, preview.orEmpty(), conversation.orEmpty())
+        val dedup = dedupKey(
+            listOf(pkg, postTime.toString(), title, preview.orEmpty(), convName, nbCategory)
         )
 
         return ParsedNotification(
             packageName = pkg,
+            appName = app.name,
+            category = nbCategory,
             senderName = sender,
             notificationTitle = title,
             messagePreview = preview,
-            notificationCategory = category,
+            notificationCategory = androidCategory,
             conversationName = conversation,
+            isGroup = isGroup,
+            conversationKey = key,
             postTime = postTime,
-            deduplicationKey = key
+            deduplicationKey = dedup,
+            activityCategory = activityCategory(nbCategory, title, preview)
         )
+    }
+
+    /**
+     * Best-effort subtype for non-message notifications (likes, matches,
+     * follows, profile views, comments, mentions). Keyword heuristics only —
+     * returns null when nothing matches so the UI shows a generic "activity".
+     */
+    private fun activityCategory(category: String, title: String, preview: String?): String? {
+        if (category == "message") return null
+        val hay = "$title ${preview.orEmpty()}".lowercase()
+        return when {
+            Regex("\\b(match|it'?s a match|new match)\\b").containsMatchIn(hay) -> "match"
+            Regex("\\b(lik(ed|es)|superlike|boost)\\b").containsMatchIn(hay) -> "like"
+            Regex("\\b(follow(ed|s|ing)?|friend request|connection request)\\b").containsMatchIn(hay) -> "follow"
+            Regex("\\b(viewed your profile|profile view|looked at your)\\b").containsMatchIn(hay) -> "profile_view"
+            Regex("\\b(comment(ed)?|replied to your|mentioned you|mention)\\b").containsMatchIn(hay) -> "comment"
+            category == "call" -> "call"
+            else -> "other"
+        }
     }
 
     /**
