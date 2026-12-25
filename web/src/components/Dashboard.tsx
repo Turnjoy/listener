@@ -336,6 +336,7 @@ export default function Dashboard({ page, sessionUserId }: Props) {
         <h2 className="text-sm font-semibold uppercase tracking-wide text-muted">Collector phones</h2>
         <a
           href={import.meta.env.VITE_APK_DOWNLOAD_URL || '/downloads/notifybridge.apk'}
+          download="notifybridge.apk"
           className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-charcoal"
         >
           📱 Download Android app
