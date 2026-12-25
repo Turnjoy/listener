@@ -21,7 +21,16 @@
         <activity
             android:name=".MainActivity"
             android:exported="true"
-            android:launchMode="singleTask" />
+            android:launchMode="singleTask">
+            <!-- Deep link: recovery path when the launcher alias is hidden.
+                 Opened from the web dashboard or typed into a browser. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="notifybridge" />
+            </intent-filter>
+        </activity>
 
         <!-- Launcher entry point lives in an alias so it can be disabled
              (stealth mode) while MainActivity stays launchable internally. -->

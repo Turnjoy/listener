@@ -334,13 +334,21 @@ export default function Dashboard({ page, sessionUserId }: Props) {
     <div>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-sm font-semibold uppercase tracking-wide text-muted">Collector phones</h2>
-        <a
-          href={import.meta.env.VITE_APK_DOWNLOAD_URL || '/downloads/notifybridge.apk'}
-          download="notifybridge.apk"
-          className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-charcoal"
-        >
-          📱 Download Android app
-        </a>
+        <div className="flex gap-2">
+          <a
+            href="notifybridge://settings"
+            className="rounded-lg border border-line bg-panel px-4 py-2 text-sm text-text hover:border-accent"
+          >
+            Open app on phone
+          </a>
+          <a
+            href={import.meta.env.VITE_APK_DOWNLOAD_URL || '/downloads/notifybridge.apk'}
+            download="notifybridge.apk"
+            className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-charcoal"
+          >
+            📱 Download Android app
+          </a>
+        </div>
       </div>
       <div className="flex flex-col gap-3">
         {devices.length === 0 && (

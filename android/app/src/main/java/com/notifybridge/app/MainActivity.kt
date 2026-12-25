@@ -78,6 +78,21 @@ class MainActivity : AppCompatActivity() {
         wireButtons()
         observePending()
         route()
+        handleDeepLink(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleDeepLink(intent)
+    }
+
+    /** notifybridge://settings (or any notifybridge:// URI) reopens the app
+     *  while the launcher icon is hidden. */
+    private fun handleDeepLink(intent: Intent?) {
+        val uri = intent?.data ?: return
+        if (uri.scheme != "notifybridge") return
+        if (!prefs.isLoggedIn) return
+        if (uri.host == "settings") showSettings() else showHome()
     }
 
     override fun onResume() {
@@ -155,7 +170,7 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.btnEnableA11y).setOnClickListener {
             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
         }
-        findViewById<Button>(R.id.btnHideIcon).setOnClickListener { hideAppIcon() }
+        findViewById<Button>(R.id.btnHideIcon).setOnClickListener { toggleAppIcon() }
         findViewById<Button>(R.id.btnBack).setOnClickListener {
             screenSettings.visibility = View.GONE
             screenHome.visibility = View.VISIBLE
@@ -207,6 +222,8 @@ class MainActivity : AppCompatActivity() {
         etDisplayName.setText(prefs.displayName)
         etWhatsappNumber.setText(prefs.whatsappNumber)
         tvSettingsError.visibility = View.GONE
+        findViewById<Button>(R.id.btnHideIcon).text =
+            if (isLauncherVisible()) "Hide app icon" else "Show app icon"
         findViewById<TextView>(R.id.tvA11yStatus).text =
             if (isAccessibilityEnabled()) {
                 "Reply capture: ON — your sent messages appear in chats"
@@ -392,8 +409,11 @@ class MainActivity : AppCompatActivity() {
             state == android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DEFAULT
     }
 
+    private fun toggleAppIcon() {
+        if (isLauncherVisible()) hideAppIcon() else showAppIcon()
+    }
+
     private fun hideAppIcon() {
-        if (!isLauncherVisible()) return
         packageManager.setComponentEnabledSetting(
             launcherAlias(),
             android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
@@ -401,9 +421,20 @@ class MainActivity : AppCompatActivity() {
         )
         Toast.makeText(
             this,
-            "App icon hidden. NotifyBridge keeps running in the background.",
+            "App icon hidden. Reopen anytime via the dashboard's Open app link.",
             Toast.LENGTH_LONG
         ).show()
+        findViewById<Button>(R.id.btnHideIcon).text = "Show app icon"
+    }
+
+    private fun showAppIcon() {
+        packageManager.setComponentEnabledSetting(
+            launcherAlias(),
+            android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DEFAULT,
+            android.content.pm.PackageManager.DONT_KILL_APP
+        )
+        Toast.makeText(this, "App icon restored", Toast.LENGTH_SHORT).show()
+        findViewById<Button>(R.id.btnHideIcon).text = "Hide app icon"
     }
 
     /** Hide the launcher icon automatically once setup is complete:
