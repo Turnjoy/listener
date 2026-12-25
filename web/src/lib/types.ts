@@ -60,6 +60,7 @@ export interface ConversationSummary {
   message_count: number
   unread_count: number
   archived: boolean
+  is_group: boolean
 }
 
 /** One row per app from public.app_summaries(). */

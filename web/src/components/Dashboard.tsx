@@ -332,7 +332,15 @@ export default function Dashboard({ page, sessionUserId }: Props) {
 
   const renderDevicesPage = () => (
     <div>
-      <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted">Collector phones</h2>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-sm font-semibold uppercase tracking-wide text-muted">Collector phones</h2>
+        <a
+          href={import.meta.env.VITE_APK_DOWNLOAD_URL || '/downloads/notifybridge.apk'}
+          className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-charcoal"
+        >
+          📱 Download Android app
+        </a>
+      </div>
       <div className="flex flex-col gap-3">
         {devices.length === 0 && (
           <p className="py-10 text-center text-sm text-muted">No phones registered yet.</p>

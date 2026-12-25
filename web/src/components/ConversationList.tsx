@@ -154,6 +154,11 @@ export default function ConversationList({
                         {c.unread_count}
                       </span>
                     )}
+                    {c.is_group && (
+                      <span className="rounded bg-accent/20 px-1.5 py-0.5 text-[9px] font-semibold text-accent">
+                        Group
+                      </span>
+                    )}
                     {c.last_origin === 'import' && (
                       <span className="rounded bg-panel-2 px-1 py-0.5 text-[9px] text-muted">imported</span>
                     )}

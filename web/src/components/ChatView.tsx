@@ -237,7 +237,7 @@ export default function ChatView({
         <div className="min-w-0 flex-1">
           <div className="truncate font-semibold text-white">{conv.title}</div>
           <div className="text-xs text-muted">
-            {app.name} · {conv.message_count} messages
+            {app.name} · {conv.is_group ? 'Group · ' : ''}{conv.message_count} messages
             {conv.last_origin && ORIGIN_LABELS[conv.last_origin]
               ? ` · last: ${ORIGIN_LABELS[conv.last_origin]}`
               : ''}
@@ -279,6 +279,11 @@ export default function ChatView({
                 }`}
               >
                 <div className="flex items-start justify-between gap-2">
+                  {conv.is_group && !m.is_outgoing && (
+                    <span className="mb-0.5 text-[10px] font-semibold text-muted">
+                      {m.sender_name}
+                    </span>
+                  )}
                   {m.is_outgoing && (
                     <span className="mb-0.5 text-[10px] font-semibold uppercase tracking-wide text-accent">
                       You{m.origin === 'manual' ? ' · manual' : m.origin === 'import' ? ' · imported' : ''}

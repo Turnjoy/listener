@@ -88,6 +88,16 @@ export default function Login({ onAuthed }: { onAuthed: () => void }) {
         >
           {mode === 'signin' ? 'Need an account? Sign up' : 'Have an account? Sign in'}
         </button>
+
+        <a
+          href={import.meta.env.VITE_APK_DOWNLOAD_URL || '/downloads/notifybridge.apk'}
+          className="mt-4 block rounded-lg border border-line bg-panel-2 px-4 py-2.5 text-center text-sm text-text hover:border-accent"
+        >
+          📱 Download Android app
+        </a>
+        <p className="mt-2 text-center text-[11px] text-muted">
+          Install on each phone you want to collect notifications from.
+        </p>
       </form>
     </div>
   )
