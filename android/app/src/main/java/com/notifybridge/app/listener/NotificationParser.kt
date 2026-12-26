@@ -80,8 +80,8 @@ object NotificationParser {
         val nbCategory = AppRegistry.categoryFor(androidCategory, app)
 
         // Group conversation: MessagingStyle with multiple messages, a
-        // conversation title that differs from the sender title, or a
-        // summary-style group.
+        // conversation title that differs from the sender title, or group subText.
+        // NOTE: convTitle == title is normal for 1:1 chats — not a group signal.
         var isGroup = run {
             val msgs = try {
                 sbn.notification.extras
@@ -90,9 +90,6 @@ object NotificationParser {
             (msgs?.size ?: 0) > 1
         }
 
-        // Group chat identity: EXTRA_CONVERSATION_TITLE names the group while
-        // EXTRA_TITLE names the individual sender. Key the conversation on the
-        // group so all participants stay inside one thread.
         if (convTitle != null && convTitle != title) {
             isGroup = true
             sender = messaging
@@ -102,16 +99,42 @@ object NotificationParser {
             conversation = convTitle
         } else if (convTitle != null) {
             conversation = convTitle
+        } else if (!subText.isNullOrBlank() && subText != title && (isWhatsAppPackage(pkg) || sbn.isGroup)) {
+            isGroup = true
+            sender = title.ifBlank { "Unknown" }
+            conversation = subText
         }
 
-        // Conversation identity uses the same precedence the DB uses:
-        // conversation name -> sender -> title.
-        val convName = conversation?.ifBlank { null } ?: sender
-        val key = conversationKey(pkg, null, convName)
+        // WhatsApp group notifications embed a volatile suffix in the title:
+        //   "Group Name (5 messages): ~ SenderName"
+        //   "Group Name (5 messages)"
+        //   "Group Name: ~ SenderName"
+        // The count changes on every message and the sender rotates, which
+        // would otherwise create a new conversation key per update. Strip it
+        // so the group name stays the stable identity and the real sender is
+        // recovered from the raw title.
+        if (isGroup) {
+            val convSplit = splitGroupTitle(conversation?.ifBlank { null } ?: title)
+            val titleSplit = splitGroupTitle(title)
+            conversation = convSplit.first
+            sender = titleSplit.second
+                ?: convSplit.second
+                ?: splitGroupTitle(sender).second
+                ?: sender
+            // If the sender still looks like a dirty group title, label it
+            // with the group name rather than the whole noisy string.
+            if (Regex("""\(\d+\s+messages?\)""").containsMatchIn(sender)) {
+                sender = conversation
+            }
+        }
+
+        // Stable conversation key anchor: if group, always key on the group name (conversation) so all members share 1 thread.
+        val threadName = if (isGroup && !conversation.isNullOrBlank()) conversation!! else (conversation?.ifBlank { null } ?: sender)
+        val key = conversationKey(pkg, null, threadName)
 
         val postTime = sbn.postTime
         val dedup = dedupKey(
-            listOf(pkg, postTime.toString(), title, preview.orEmpty(), convName, nbCategory)
+            listOf(pkg, postTime.toString(), title, preview.orEmpty(), threadName, nbCategory)
         )
 
         return ParsedNotification(
@@ -181,6 +204,32 @@ object NotificationParser {
         } catch (e: Exception) {
             null
         }
+    }
+
+    /** WhatsApp group title forms:
+     *  "Group (5 messages): ~ Sender" / "Group (5 messages)" /
+     *  "Group: ~ Sender" / "Group". */
+    // WhatsApp inserts U+202F (narrow no-break space) after "~" — include it
+    // and other unicode spaces in the whitespace class.
+    private val GROUP_COUNT_SENDER = Regex("""^(.*?)\s*\(\d+\s+messages?\)\s*:\s*~?[\s\u00A0\u202F]*(.+)$""")
+    private val GROUP_COUNT_ONLY = Regex("""^(.*?)\s*\(\d+\s+messages?\)\s*$""")
+    private val GROUP_SENDER_SUFFIX = Regex("""^(.*?)\s*:\s*~[\s\u00A0\u202F]+(.+)$""")
+
+    /**
+     * Splits a WhatsApp group notification title into (groupName, sender?).
+     * Returns the input as name when no volatile suffix is present.
+     */
+    private fun splitGroupTitle(raw: String): Pair<String, String?> {
+        GROUP_COUNT_SENDER.find(raw)?.let { m ->
+            return m.groupValues[1].trim() to m.groupValues[2].trim().ifEmpty { null }
+        }
+        GROUP_COUNT_ONLY.find(raw)?.let { m ->
+            return m.groupValues[1].trim() to null
+        }
+        GROUP_SENDER_SUFFIX.find(raw)?.let { m ->
+            return m.groupValues[1].trim() to m.groupValues[2].trim().ifEmpty { null }
+        }
+        return raw to null
     }
 
     /** Extract "Sender:" prefix from group message text like "John: hey". */
