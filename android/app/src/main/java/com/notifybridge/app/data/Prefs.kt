@@ -102,6 +102,11 @@ class Prefs(context: Context) {
         get() = sp.getString(K_LAST_ERROR, null)
         set(v) = sp.edit().putString(K_LAST_ERROR, v).apply()
 
+    /** Last accessibility-capture diagnostic stage, shown in Settings. */
+    var lastA11yDebug: String?
+        get() = sp.getString(K_A11Y_DEBUG, null)
+        set(v) = sp.edit().putString(K_A11Y_DEBUG, v).apply()
+
     fun clearDeviceRegistration() {
         sp.edit()
             .remove(K_DEVICE_ID).remove(K_SLOT)
@@ -124,5 +129,6 @@ class Prefs(context: Context) {
         private const val K_LAST_NOTIF = "last_notification_at"
         private const val K_LAST_ERROR = "last_error"
         private const val K_DISABLED_APPS = "disabled_apps"
+        private const val K_A11Y_DEBUG = "last_a11y_debug"
     }
 }

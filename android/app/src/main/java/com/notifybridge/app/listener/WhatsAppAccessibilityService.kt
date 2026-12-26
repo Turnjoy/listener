@@ -4,6 +4,7 @@ import android.accessibilityservice.AccessibilityService
 import android.graphics.Rect
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import android.util.Log
 import com.notifybridge.app.apps.AppRegistry
 import com.notifybridge.app.data.Prefs
 import com.notifybridge.app.db.AppDatabase
@@ -44,16 +45,23 @@ class WhatsAppAccessibilityService : AccessibilityService() {
         if (event == null) return
         val pkg = event.packageName?.toString() ?: return
         if (!NotificationParser.isWhatsAppPackage(pkg)) return
-        if (!prefs.collectionEnabled) return
-        val userId = prefs.userId ?: return
-        val deviceId = prefs.deviceId ?: return
+        diag("event type=${event.eventType} pkg=$pkg")
+        if (!prefs.collectionEnabled) { diag("skip: collection disabled"); return }
+        val userId = prefs.userId ?: run { diag("skip: not logged in"); return }
+        val deviceId = prefs.deviceId ?: run { diag("skip: no device"); return }
 
-        val root = rootInActiveWindow ?: return
+        val root = rootInActiveWindow ?: run { diag("skip: no root window"); return }
         try {
             scan(root, pkg, event.eventTime, userId, deviceId)
         } finally {
             root.recycle()
         }
+    }
+
+    /** Log to logcat AND keep the last stage in prefs so it shows in the UI. */
+    private fun diag(msg: String) {
+        Log.i(TAG, msg)
+        runCatching { prefs.lastA11yDebug = "$msg @ ${System.currentTimeMillis()}" }
     }
 
     override fun onInterrupt() = Unit
@@ -65,29 +73,45 @@ class WhatsAppAccessibilityService : AccessibilityService() {
         userId: String,
         deviceId: String
     ) {
-        val chat = findChatTitle(root) ?: return
+        val chat = findChatTitle(root) ?: run { diag("no chat title found"); return }
         val screenWidth = resources.displayMetrics.widthPixels
-        val outgoingThreshold = screenWidth * OUTGOING_RATIO
 
         val texts = mutableListOf<AccessibilityNodeInfo>()
         collectMessageTexts(root, texts)
-        if (texts.isEmpty()) return
+        diag("chat='$chat' message_nodes=${texts.size} width=$screenWidth")
+        if (texts.isEmpty()) {
+            // Dump candidate view ids so we can see WhatsApp's actual ids.
+            val ids = mutableListOf<String>()
+            collectIds(root, ids)
+            diag("no message_text nodes; ids=" + ids.take(40).joinToString(","))
+            return
+        }
 
+        var outgoingSeen = 0
         val now = System.currentTimeMillis()
         evictSeen(now)
 
         for (node in texts) {
             val text = nodeText(node)
-            val bounds = Rect()
-            node.getBoundsInScreen(bounds)
+            val id = node.viewIdResourceName
+            // Outgoing bubbles hug the right edge; check the bubble
+            // container, not the text node — long messages made the old
+            // text-center heuristic unreliable.
+            val outgoing = isOutgoingBubble(node, screenWidth)
             node.recycle()
-            // Outgoing bubbles sit on the right side of the chat.
-            if (bounds.centerX() <= outgoingThreshold) continue
-            if (text.isNullOrBlank() || text.length > MAX_TEXT_LEN) continue
+            if (!outgoing) continue
+            outgoingSeen++
+            if (text.isNullOrBlank() || text.length > MAX_TEXT_LEN) {
+                diag("outgoing node skipped: blank/too-long id=$id")
+                continue
+            }
 
             val signature = "$chat|$text"
             val lastSeenAt = seen[signature]
-            if (lastSeenAt != null && now - lastSeenAt < DEDUP_WINDOW_MS) continue
+            if (lastSeenAt != null && now - lastSeenAt < DEDUP_WINDOW_MS) {
+                diag("dedup skip: '$text'")
+                continue
+            }
             seen[signature] = now
             if (seen.size > SEEN_CAP) {
                 val it = seen.entries.iterator()
@@ -96,6 +120,7 @@ class WhatsAppAccessibilityService : AccessibilityService() {
             }
 
             val receivedAt = if (eventTime > 0) eventTime else now
+            diag("queue outgoing in '$chat': '${text.take(40)}'")
             scope.launch {
                 val rowId = db.pendingNotificationDao().insertIfNew(
                     PendingNotification(
@@ -119,8 +144,46 @@ class WhatsAppAccessibilityService : AccessibilityService() {
                         origin = "accessibility"
                     )
                 )
-                if (rowId >= 0) SyncWorker.enqueueNow(applicationContext)
+                if (rowId >= 0) {
+                    diag("queued rowId=$rowId, sync enqueued")
+                    SyncWorker.enqueueNow(applicationContext)
+                } else {
+                    diag("insert ignored (duplicate)")
+                }
             }
+        }
+        diag("scan done: outgoingSeen=$outgoingSeen")
+    }
+
+    /**
+     * True when the message bubble containing [textNode] is right-aligned
+     * (outgoing). Climbs ancestors to the deepest container at least ~20% of
+     * screen width — the bubble — and requires its right edge past ~80% of
+     * the width with left edge past ~12% (excludes full-width rows and
+     * left-aligned incoming bubbles). Falls back to the text node's own
+     * centre when no wide ancestor exists.
+     */
+    private fun isOutgoingBubble(textNode: AccessibilityNodeInfo, widthPx: Int): Boolean {
+        var cur = AccessibilityNodeInfo.obtain(textNode)
+        try {
+            repeat(8) {
+                val b = Rect()
+                cur.getBoundsInScreen(b)
+                if (b.width() >= widthPx * 0.20) {
+                    return b.right > widthPx * 0.80 && b.left > widthPx * 0.12
+                }
+                val parent = cur.parent
+                if (parent == null) {
+                    val tb = Rect()
+                    textNode.getBoundsInScreen(tb)
+                    return tb.centerX() > widthPx * OUTGOING_RATIO
+                }
+                cur.recycle()
+                cur = parent
+            }
+            return false
+        } finally {
+            runCatching { cur.recycle() }
         }
     }
 
@@ -156,6 +219,20 @@ class WhatsAppAccessibilityService : AccessibilityService() {
         }
     }
 
+    /** Collect view-id resource names that look message-related (diagnostics). */
+    private fun collectIds(node: AccessibilityNodeInfo, out: MutableList<String>) {
+        val id = node.viewIdResourceName
+        if (id != null && (id.contains("message") || id.contains("text") || id.contains("bubble"))) {
+            out.add(id.substringAfterLast('/'))
+        }
+        for (i in 0 until node.childCount) {
+            node.getChild(i)?.let { child ->
+                collectIds(child, out)
+                child.recycle()
+            }
+        }
+    }
+
     private fun collectMessageTexts(
         node: AccessibilityNodeInfo,
         out: MutableList<AccessibilityNodeInfo>
@@ -182,6 +259,7 @@ class WhatsAppAccessibilityService : AccessibilityService() {
     }
 
     companion object {
+        private const val TAG = "NotifyBridgeA11y"
         /** Fraction of screen width; outgoing bubbles start right of this. */
         private const val OUTGOING_RATIO = 0.58f
         private const val DEDUP_WINDOW_MS = 90_000L

@@ -224,12 +224,16 @@ class MainActivity : AppCompatActivity() {
         tvSettingsError.visibility = View.GONE
         findViewById<Button>(R.id.btnHideIcon).text =
             if (isLauncherVisible()) "Hide app icon" else "Show app icon"
-        findViewById<TextView>(R.id.tvA11yStatus).text =
-            if (isAccessibilityEnabled()) {
-                "Reply capture: ON — your sent messages appear in chats"
-            } else {
-                "Reply capture: OFF — enable Accessibility to mirror your replies"
-            }
+        findViewById<TextView>(R.id.tvA11yStatus).text = buildString {
+            append(
+                if (isAccessibilityEnabled()) {
+                    "Reply capture: ON — your sent messages appear in chats"
+                } else {
+                    "Reply capture: OFF — enable Accessibility to mirror your replies"
+                }
+            )
+            prefs.lastA11yDebug?.let { append("\nLast capture check: ").append(it) }
+        }
         populateAppList()
     }
 
