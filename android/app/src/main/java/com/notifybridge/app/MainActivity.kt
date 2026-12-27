@@ -51,7 +51,6 @@ class MainActivity : AppCompatActivity() {
     // home views
     private lateinit var tvSlot: TextView
     private lateinit var tvDeviceName: TextView
-    private lateinit var tvWaNumber: TextView
     private lateinit var tvListenerStatus: TextView
     private lateinit var tvAccessibilityStatus: TextView
     private lateinit var tvCollectionStatus: TextView
@@ -67,7 +66,6 @@ class MainActivity : AppCompatActivity() {
 
     // settings views
     private lateinit var etDisplayName: EditText
-    private lateinit var etWhatsappNumber: EditText
     private lateinit var tvSettingsError: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -116,7 +114,6 @@ class MainActivity : AppCompatActivity() {
 
         tvSlot = findViewById(R.id.tvSlot)
         tvDeviceName = findViewById(R.id.tvDeviceName)
-        tvWaNumber = findViewById(R.id.tvWaNumber)
         tvListenerStatus = findViewById(R.id.tvListenerStatus)
         tvAccessibilityStatus = findViewById(R.id.tvAccessibilityStatus)
         tvCollectionStatus = findViewById(R.id.tvCollectionStatus)
@@ -131,7 +128,6 @@ class MainActivity : AppCompatActivity() {
         btnToggleCollection = findViewById(R.id.btnToggleCollection)
 
         etDisplayName = findViewById(R.id.etDisplayName)
-        etWhatsappNumber = findViewById(R.id.etWhatsappNumber)
         tvSettingsError = findViewById(R.id.tvSettingsError)
     }
 
@@ -227,7 +223,6 @@ class MainActivity : AppCompatActivity() {
         screenHome.visibility = View.GONE
         screenSettings.visibility = View.VISIBLE
         etDisplayName.setText(prefs.displayName)
-        etWhatsappNumber.setText(prefs.whatsappNumber)
         tvSettingsError.visibility = View.GONE
         findViewById<Button>(R.id.btnHideIcon).text =
             if (isLauncherVisible()) "Hide app icon" else "Show app icon"
@@ -351,10 +346,9 @@ class MainActivity : AppCompatActivity() {
 
     private fun saveProfile() {
         val name = etDisplayName.text.toString().trim()
-        val number = etWhatsappNumber.text.toString().trim()
         lifecycleScope.launch {
             try {
-                supabase.updateDeviceProfile(name, number)
+                supabase.updateDeviceProfile(name, prefs.whatsappNumber)
                 showHome()
                 Toast.makeText(this@MainActivity, "Saved", Toast.LENGTH_SHORT).show()
             } catch (e: Exception) {
@@ -383,11 +377,6 @@ class MainActivity : AppCompatActivity() {
         val slot = prefs.slotNumber
         tvSlot.text = if (slot in 1..3) "Phone $slot" else "Not registered"
         tvDeviceName.text = prefs.displayName.ifBlank { "—" }
-        tvWaNumber.text = if (prefs.whatsappNumber.isBlank()) {
-            "WhatsApp: not set"
-        } else {
-            "WhatsApp: ${prefs.whatsappNumber}"
-        }
 
         val listenerOn = isNotificationListenerEnabled()
         tvListenerStatus.text = "Notification access: ${if (listenerOn) "ON" else "OFF — tap below to enable"}"

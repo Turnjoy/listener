@@ -26,14 +26,6 @@
             android:textColor="#E8E8E8"
             android:textSize="16sp" />
 
-        <TextView
-            android:id="@+id/tvWaNumber"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:textColor="#AAAAAA"
-            android:textSize="14sp" />
-
         <View
             android:layout_width="match_parent"
             android:layout_height="1dp"
@@ -120,7 +112,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
-            android:text="Enable accessibility (for replies)"
+            android:text="Enable accessibility"
             style="@style/Widget.Material3.Button.OutlinedButton"
             android:textColor="#25D366"
             android:strokeColor="#25D366" />
