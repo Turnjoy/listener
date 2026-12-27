@@ -4,6 +4,7 @@ import { supabase } from './lib/supabase'
 import type { Section } from './lib/types'
 import Nav from './components/Nav'
 import Dashboard from './components/Dashboard'
+import PinGate from './components/PinGate'
 import Login from './pages/Login'
 
 export default function App() {
@@ -57,6 +58,7 @@ export default function App() {
     )
 
   return (
+    <PinGate>
     <div className="flex h-full">
       <Nav section={section} onChange={setSection} unread={0} />
       <main className="flex-1 overflow-y-auto">
@@ -78,5 +80,6 @@ export default function App() {
         )}
       </main>
     </div>
+    </PinGate>
   )
 }

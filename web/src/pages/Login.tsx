@@ -43,9 +43,6 @@ export default function Login({ onAuthed }: { onAuthed: () => void }) {
         className="w-full max-w-sm rounded-2xl border border-line bg-panel p-6"
       >
         <h1 className="text-2xl font-bold text-accent">NotifyBridge</h1>
-        <p className="mt-1 text-sm text-muted">
-          Central dashboard for WhatsApp notifications on your phones.
-        </p>
 
         <label className="mt-6 block text-xs text-muted">Email</label>
         <input
