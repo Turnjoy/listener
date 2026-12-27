@@ -138,16 +138,6 @@
             android:strokeColor="#FFB74D" />
 
         <Button
-            android:id="@+id/btnEditProfile"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
-            android:text="Edit name / WhatsApp number"
-            style="@style/Widget.Material3.Button.OutlinedButton"
-            android:textColor="#25D366"
-            android:strokeColor="#25D366" />
-
-        <Button
             android:id="@+id/btnSyncNow"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

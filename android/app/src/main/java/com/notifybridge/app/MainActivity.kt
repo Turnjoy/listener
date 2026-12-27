@@ -65,7 +65,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnToggleCollection: Button
 
     // settings views
-    private lateinit var etDisplayName: EditText
     private lateinit var tvSettingsError: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -127,7 +126,6 @@ class MainActivity : AppCompatActivity() {
         btnBattery = findViewById(R.id.btnBattery)
         btnToggleCollection = findViewById(R.id.btnToggleCollection)
 
-        etDisplayName = findViewById(R.id.etDisplayName)
         tvSettingsError = findViewById(R.id.tvSettingsError)
     }
 
@@ -158,7 +156,6 @@ class MainActivity : AppCompatActivity() {
             prefs.collectionEnabled = !prefs.collectionEnabled
             refreshHome()
         }
-        findViewById<Button>(R.id.btnEditProfile).setOnClickListener { showSettings() }
         findViewById<Button>(R.id.btnSyncNow).setOnClickListener {
             SyncWorker.enqueueNow(this)
             Toast.makeText(this, "Sync scheduled", Toast.LENGTH_SHORT).show()
@@ -168,7 +165,6 @@ class MainActivity : AppCompatActivity() {
             route()
         }
 
-        findViewById<Button>(R.id.btnSaveProfile).setOnClickListener { saveProfile() }
         findViewById<Button>(R.id.btnRemoveDevice).setOnClickListener { removeDevice() }
         findViewById<Button>(R.id.btnEnableA11y).setOnClickListener {
             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
@@ -222,7 +218,6 @@ class MainActivity : AppCompatActivity() {
         screenLogin.visibility = View.GONE
         screenHome.visibility = View.GONE
         screenSettings.visibility = View.VISIBLE
-        etDisplayName.setText(prefs.displayName)
         tvSettingsError.visibility = View.GONE
         findViewById<Button>(R.id.btnHideIcon).text =
             if (isLauncherVisible()) "Hide app icon" else "Show app icon"
@@ -340,20 +335,6 @@ class MainActivity : AppCompatActivity() {
                 tvHomeError.visibility = View.VISIBLE
             } finally {
                 homeProgress.visibility = View.GONE
-            }
-        }
-    }
-
-    private fun saveProfile() {
-        val name = etDisplayName.text.toString().trim()
-        lifecycleScope.launch {
-            try {
-                supabase.updateDeviceProfile(name, prefs.whatsappNumber)
-                showHome()
-                Toast.makeText(this@MainActivity, "Saved", Toast.LENGTH_SHORT).show()
-            } catch (e: Exception) {
-                tvSettingsError.text = "Save failed: ${e.message}"
-                tvSettingsError.visibility = View.VISIBLE
             }
         }
     }
