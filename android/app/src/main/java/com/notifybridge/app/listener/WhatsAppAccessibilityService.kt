@@ -169,14 +169,14 @@ class WhatsAppAccessibilityService : AccessibilityService() {
             repeat(8) {
                 val b = Rect()
                 cur.getBoundsInScreen(b)
-                if (b.width() >= widthPx * 0.20) {
-                    return b.right > widthPx * 0.80 && b.left > widthPx * 0.12
+                if (b.width() >= widthPx * 0.15) {
+                    return b.right > widthPx * 0.75 && b.left > widthPx * 0.20
                 }
                 val parent = cur.parent
                 if (parent == null) {
                     val tb = Rect()
                     textNode.getBoundsInScreen(tb)
-                    return tb.centerX() > widthPx * OUTGOING_RATIO
+                    return tb.centerX() > widthPx * 0.65
                 }
                 cur.recycle()
                 cur = parent
@@ -238,11 +238,9 @@ class WhatsAppAccessibilityService : AccessibilityService() {
         out: MutableList<AccessibilityNodeInfo>
     ) {
         val id = node.viewIdResourceName ?: ""
-        val text = node.text?.toString()
-        if (!text.isNullOrBlank() && (id.endsWith(":id/message_text") || id.contains("message") || node.className?.toString()?.contains("TextView") == true)) {
-            if (text.length <= MAX_TEXT_LEN) {
-                out.add(AccessibilityNodeInfo.obtain(node))
-            }
+        if (id.endsWith(":id/message_text") || id.contains("message_text") || id.endsWith("message_body")) {
+            out.add(AccessibilityNodeInfo.obtain(node))
+            return
         }
         for (i in 0 until node.childCount) {
             node.getChild(i)?.let { child ->
