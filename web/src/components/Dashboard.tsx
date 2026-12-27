@@ -33,6 +33,9 @@ export default function Dashboard({ page, sessionUserId }: Props) {
   const [convs, setConvs] = useState<ConversationSummary[] | null>(null)
   const [activity, setActivity] = useState<NotificationRow[] | null>(null)
   const [devices, setDevices] = useState<Device[]>([])
+  const [deviceFilter, setDeviceFilter] = useState<string>(
+    () => localStorage.getItem('nb_device') ?? ''
+  )
   const [selectedApp, setSelectedApp] = useState<string | null>(null)
   const [openConv, setOpenConv] = useState<ConversationSummary | null>(null)
   const [query, setQuery] = useState('')
@@ -41,10 +44,11 @@ export default function Dashboard({ page, sessionUserId }: Props) {
   const [dangerBusy, setDangerBusy] = useState(false)
 
   const loadSummaries = useCallback(async () => {
+    const deviceArg = deviceFilter ? { p_device_id: deviceFilter } : {}
     const [{ data: a, error: aErr }, { data: c, error: cErr }, { data: act, error: actErr }] =
       await Promise.all([
-        supabase.rpc('app_summaries'),
-        supabase.rpc('conversation_summaries'),
+        supabase.rpc('app_summaries', deviceArg),
+        supabase.rpc('conversation_summaries', deviceArg),
         supabase
           .from('notifications')
           .select('*, devices(slot_number, display_name, whatsapp_number)')
@@ -58,18 +62,17 @@ export default function Dashboard({ page, sessionUserId }: Props) {
     else setConvs((c ?? []) as ConversationSummary[])
     if (actErr) setError(actErr.message)
     else setActivity((act ?? []) as NotificationRow[])
-  }, [])
+  }, [deviceFilter])
 
   const loadDevices = useCallback(async () => {
     const { data } = await supabase
       .from('devices')
-      .select('slot_number, display_name, whatsapp_number, android_version, last_seen_at, is_active, app_version, enabled_apps, slot_released_at')
+      .select('id, slot_number, display_name, whatsapp_number, android_version, last_seen_at, is_active, app_version, enabled_apps, slot_released_at')
       .order('slot_number')
     setDevices((data ?? []) as Device[])
   }, [])
 
   useEffect(() => {
-    loadSummaries()
     loadDevices()
     const channel = supabase
       .channel('dashboard')
@@ -87,6 +90,11 @@ export default function Dashboard({ page, sessionUserId }: Props) {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  // Reload summaries whenever the phone filter changes.
+  useEffect(() => {
+    loadSummaries()
+  }, [loadSummaries])
 
   const loadActivity = useCallback(async () => {
     const { data } = await supabase
@@ -126,6 +134,7 @@ export default function Dashboard({ page, sessionUserId }: Props) {
     const q = query.trim().toLowerCase()
     return (activity ?? []).filter((n) => {
       if (catFilter && n.activity_category !== catFilter) return false
+      if (deviceFilter && n.device_id && n.device_id !== deviceFilter) return false
       if (!q) return true
       return (
         (n.sender_name ?? '').toLowerCase().includes(q) ||
@@ -133,7 +142,7 @@ export default function Dashboard({ page, sessionUserId }: Props) {
         (n.app_name ?? '').toLowerCase().includes(q)
       )
     })
-  }, [activity, query, catFilter])
+  }, [activity, query, catFilter, deviceFilter])
 
   // ---- derived stats ----
   const totalUnread = (convs ?? []).reduce((s, c) => s + c.unread_count, 0)
@@ -148,15 +157,45 @@ export default function Dashboard({ page, sessionUserId }: Props) {
     loadDevices()
   }
 
+  const pickDevice = (id: string) => {
+    setDeviceFilter(id)
+    if (id) localStorage.setItem('nb_device', id)
+    else localStorage.removeItem('nb_device')
+  }
+
+  /** Phone selector shown before apps/conversations so each phone's inbox stays separate. */
+  const devicePicker = (
+    <div className="mb-4 flex items-center gap-2 text-xs text-muted">
+      <span className="font-semibold uppercase tracking-wide">Phone</span>
+      <select
+        value={deviceFilter}
+        onChange={(e) => pickDevice(e.target.value)}
+        className="rounded-lg border border-line bg-panel px-3 py-2 text-sm text-text"
+      >
+        <option value="">All phones</option>
+        {devices
+          .filter((d) => !(d.slot_released_at && !d.is_active))
+          .map((d) => (
+            <option key={d.id} value={d.id}>
+              Slot {d.slot_number} — {d.display_name || 'Unnamed phone'}
+            </option>
+          ))}
+      </select>
+      {deviceFilter && (
+        <button onClick={() => pickDevice('')} className="text-accent hover:underline">
+          show all
+        </button>
+      )}
+    </div>
+  )
+
   // ---- page renderers ----
 
   const renderAppsHome = () => (
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
       {(apps ?? []).map((a) => {
         const info = appInfo(a.app_package)
-        const unread = (convs ?? []).filter(
-          (c) => c.app_package === a.app_package && c.unread_count > 0
-        ).length
+        const unread = a.unread_count ?? 0
         return (
           <button
             key={a.app_package}
@@ -170,7 +209,10 @@ export default function Dashboard({ page, sessionUserId }: Props) {
                 <div className="text-xs text-muted">{info.categoryLabel}</div>
               </div>
               {unread > 0 && (
-                <span className="ml-auto rounded-full bg-accent px-2 py-0.5 text-xs font-bold text-charcoal">
+                <span
+                  className="ml-auto rounded-full bg-accent px-2 py-0.5 text-xs font-bold text-charcoal"
+                  title={`${unread} unread message${unread === 1 ? '' : 's'}`}
+                >
                   {unread}
                 </span>
               )}
@@ -201,6 +243,7 @@ export default function Dashboard({ page, sessionUserId }: Props) {
         >
           ← All applications
         </button>
+        {devicePicker}
         {app && (
           <h2 className="mb-3 flex items-center gap-2 text-lg font-bold text-white">
             <span>{app.emoji}</span> {app.name}
@@ -220,6 +263,7 @@ export default function Dashboard({ page, sessionUserId }: Props) {
       return (
         <ChatView
           conv={openConv}
+          deviceId={deviceFilter || null}
           onBack={() => {
             setOpenConv(null)
             refresh()
@@ -231,6 +275,7 @@ export default function Dashboard({ page, sessionUserId }: Props) {
     if (selectedApp) return renderAppConversations(activeConvs.filter((c) => c.app_package === selectedApp))
     return (
       <div>
+        {devicePicker}
         <input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
@@ -259,6 +304,7 @@ export default function Dashboard({ page, sessionUserId }: Props) {
 
   const renderActivityPage = () => (
     <div>
+      {devicePicker}
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <input
           value={query}
@@ -310,6 +356,7 @@ export default function Dashboard({ page, sessionUserId }: Props) {
       return (
         <ChatView
           conv={openConv}
+          deviceId={deviceFilter || null}
           onBack={() => {
             setOpenConv(null)
             refresh()
@@ -320,6 +367,7 @@ export default function Dashboard({ page, sessionUserId }: Props) {
     }
     return (
       <div>
+        {devicePicker}
         <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted">Archived conversations</h2>
         {archivedConvs.length === 0 ? (
           <p className="py-10 text-center text-sm text-muted">Nothing archived.</p>

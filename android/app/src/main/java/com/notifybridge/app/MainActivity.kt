@@ -53,6 +53,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvDeviceName: TextView
     private lateinit var tvWaNumber: TextView
     private lateinit var tvListenerStatus: TextView
+    private lateinit var tvAccessibilityStatus: TextView
     private lateinit var tvCollectionStatus: TextView
     private lateinit var tvPending: TextView
     private lateinit var tvLastSync: TextView
@@ -60,6 +61,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvHomeError: TextView
     private lateinit var homeProgress: ProgressBar
     private lateinit var btnEnableAccess: Button
+    private lateinit var btnEnableAccessibility: Button
     private lateinit var btnBattery: Button
     private lateinit var btnToggleCollection: Button
 
@@ -116,6 +118,7 @@ class MainActivity : AppCompatActivity() {
         tvDeviceName = findViewById(R.id.tvDeviceName)
         tvWaNumber = findViewById(R.id.tvWaNumber)
         tvListenerStatus = findViewById(R.id.tvListenerStatus)
+        tvAccessibilityStatus = findViewById(R.id.tvAccessibilityStatus)
         tvCollectionStatus = findViewById(R.id.tvCollectionStatus)
         tvPending = findViewById(R.id.tvPending)
         tvLastSync = findViewById(R.id.tvLastSync)
@@ -123,6 +126,7 @@ class MainActivity : AppCompatActivity() {
         tvHomeError = findViewById(R.id.tvHomeError)
         homeProgress = findViewById(R.id.homeProgress)
         btnEnableAccess = findViewById(R.id.btnEnableAccess)
+        btnEnableAccessibility = findViewById(R.id.btnEnableAccessibility)
         btnBattery = findViewById(R.id.btnBattery)
         btnToggleCollection = findViewById(R.id.btnToggleCollection)
 
@@ -137,6 +141,9 @@ class MainActivity : AppCompatActivity() {
 
         btnEnableAccess.setOnClickListener {
             startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+        }
+        btnEnableAccessibility.setOnClickListener {
+            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
         }
         btnBattery.setOnClickListener {
             val pm = getSystemService(PowerManager::class.java)
@@ -386,6 +393,10 @@ class MainActivity : AppCompatActivity() {
         tvListenerStatus.text = "Notification access: ${if (listenerOn) "ON" else "OFF — tap below to enable"}"
         btnEnableAccess.visibility = if (listenerOn) View.GONE else View.VISIBLE
 
+        val a11yOn = isAccessibilityServiceEnabled()
+        tvAccessibilityStatus.text = "Accessibility service (replies): ${if (a11yOn) "ON" else "OFF — tap below to enable"}"
+        btnEnableAccessibility.visibility = if (a11yOn) View.GONE else View.VISIBLE
+
         tvCollectionStatus.text =
             "Collection: ${if (prefs.collectionEnabled) "ON" else "PAUSED"}"
         btnToggleCollection.text =
@@ -400,6 +411,23 @@ class MainActivity : AppCompatActivity() {
         } ?: run { tvHomeError.visibility = View.GONE }
 
         maybeAutoHide()
+    }
+
+    private fun isAccessibilityServiceEnabled(): Boolean {
+        val expectedComponentName = android.content.ComponentName(this, com.notifybridge.app.listener.WhatsAppAccessibilityService::class.java)
+        val enabledServices = Settings.Secure.getString(
+            contentResolver,
+            Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
+        ) ?: return false
+        val splitter = android.text.TextUtils.SimpleStringSplitter(':')
+        splitter.setString(enabledServices)
+        while (splitter.hasNext()) {
+            val componentName = android.content.ComponentName.unflattenFromString(splitter.next())
+            if (componentName != null && componentName == expectedComponentName) {
+                return true
+            }
+        }
+        return false
     }
 
     // ------------------------------------------------------------ stealth

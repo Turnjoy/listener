@@ -56,6 +56,13 @@
             android:textColor="#E8E8E8" />
 
         <TextView
+            android:id="@+id/tvAccessibilityStatus"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:textColor="#E8E8E8" />
+
+        <TextView
             android:id="@+id/tvCollectionStatus"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -107,6 +114,16 @@
             android:text="Enable notification access"
             android:backgroundTint="#25D366"
             android:textColor="#FFFFFF" />
+
+        <Button
+            android:id="@+id/btnEnableAccessibility"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:text="Enable accessibility (for replies)"
+            style="@style/Widget.Material3.Button.OutlinedButton"
+            android:textColor="#25D366"
+            android:strokeColor="#25D366" />
 
         <Button
             android:id="@+id/btnBattery"

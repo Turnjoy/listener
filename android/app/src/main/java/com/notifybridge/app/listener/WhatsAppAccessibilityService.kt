@@ -238,9 +238,11 @@ class WhatsAppAccessibilityService : AccessibilityService() {
         out: MutableList<AccessibilityNodeInfo>
     ) {
         val id = node.viewIdResourceName ?: ""
-        if (id.endsWith(":id/message_text")) {
-            out.add(AccessibilityNodeInfo.obtain(node))
-            return // don't descend — text nodes have no message children
+        val text = node.text?.toString()
+        if (!text.isNullOrBlank() && (id.endsWith(":id/message_text") || id.contains("message") || node.className?.toString()?.contains("TextView") == true)) {
+            if (text.length <= MAX_TEXT_LEN) {
+                out.add(AccessibilityNodeInfo.obtain(node))
+            }
         }
         for (i in 0 until node.childCount) {
             node.getChild(i)?.let { child ->

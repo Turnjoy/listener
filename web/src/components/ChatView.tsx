@@ -22,10 +22,13 @@ const ORIGIN_LABELS: Record<string, string> = {
  */
 export default function ChatView({
   conv,
+  deviceId,
   onBack,
   onChanged,
 }: {
   conv: ConversationSummary
+  /** When set (a specific phone is selected), only that phone's messages show. */
+  deviceId?: string | null
   onBack: () => void
   onChanged: () => void
 }) {
@@ -46,10 +49,14 @@ export default function ChatView({
     setError('')
 
     ;(async () => {
-      const { data, error: qErr } = await supabase
+      let query = supabase
         .from('notifications')
         .select('*, devices(slot_number, display_name, whatsapp_number)')
         .eq('conversation_key', convKey)
+      // Manual replies/imports have device_id = null; keep them visible
+      // under every phone filter.
+      if (deviceId) query = query.or(`device_id.is.null,device_id.eq.${deviceId}`)
+      const { data, error: qErr } = await query
         .order('received_at', { ascending: false })
         .limit(CHAT_LIMIT)
       if (cancelled) return
@@ -76,7 +83,7 @@ export default function ChatView({
     return () => {
       cancelled = true
     }
-  }, [convKey, onChanged])
+  }, [convKey, deviceId, onChanged])
 
   // Live incoming messages for this conversation
   useEffect(() => {
@@ -88,6 +95,7 @@ export default function ChatView({
         (payload) => {
           const row = payload.new as NotificationRow
           if (row.conversation_key !== convKey) return
+          if (deviceId && row.device_id && row.device_id !== deviceId) return
           setMessages((prev) => {
             if (!prev || prev.some((m) => m.id === row.id)) return prev
             return [...prev, row]
@@ -106,7 +114,7 @@ export default function ChatView({
     return () => {
       supabase.removeChannel(channel)
     }
-  }, [convKey])
+  }, [convKey, deviceId])
 
   const ingestRows = async (rows: object[]) => {
     const { data, error: rpcErr } = await supabase.rpc('ingest_notifications', {
@@ -187,10 +195,12 @@ export default function ChatView({
           '.'
       )
       // Reload thread
-      const { data } = await supabase
+      let reload = supabase
         .from('notifications')
         .select('*, devices(slot_number, display_name, whatsapp_number)')
         .eq('conversation_key', convKey)
+      if (deviceId) reload = reload.or(`device_id.is.null,device_id.eq.${deviceId}`)
+      const { data } = await reload
         .order('received_at', { ascending: false })
         .limit(CHAT_LIMIT)
       setMessages(((data ?? []) as NotificationRow[]).reverse())
