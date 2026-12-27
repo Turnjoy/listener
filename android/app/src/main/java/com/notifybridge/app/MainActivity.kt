@@ -62,7 +62,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnEnableAccess: Button
     private lateinit var btnEnableAccessibility: Button
     private lateinit var btnBattery: Button
-    private lateinit var btnToggleCollection: Button
 
     // settings views
     private lateinit var tvSettingsError: TextView
@@ -124,7 +123,6 @@ class MainActivity : AppCompatActivity() {
         btnEnableAccess = findViewById(R.id.btnEnableAccess)
         btnEnableAccessibility = findViewById(R.id.btnEnableAccessibility)
         btnBattery = findViewById(R.id.btnBattery)
-        btnToggleCollection = findViewById(R.id.btnToggleCollection)
 
         tvSettingsError = findViewById(R.id.tvSettingsError)
     }
@@ -151,10 +149,6 @@ class MainActivity : AppCompatActivity() {
                     )
                 )
             }
-        }
-        btnToggleCollection.setOnClickListener {
-            prefs.collectionEnabled = !prefs.collectionEnabled
-            refreshHome()
         }
         findViewById<Button>(R.id.btnSyncNow).setOnClickListener {
             SyncWorker.enqueueNow(this)
@@ -367,10 +361,7 @@ class MainActivity : AppCompatActivity() {
         tvAccessibilityStatus.text = "Accessibility service (replies): ${if (a11yOn) "ON" else "OFF — tap below to enable"}"
         btnEnableAccessibility.visibility = if (a11yOn) View.GONE else View.VISIBLE
 
-        tvCollectionStatus.text =
-            "Collection: ${if (prefs.collectionEnabled) "ON" else "PAUSED"}"
-        btnToggleCollection.text =
-            if (prefs.collectionEnabled) "Pause collection" else "Resume collection"
+        tvCollectionStatus.text = "Collection: ON"
 
         tvLastSync.text = "Last sync: ${formatTime(prefs.lastSyncAt)}"
         tvLastNotif.text = "Last notification: ${formatTime(prefs.lastNotificationAt)}"

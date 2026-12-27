@@ -128,16 +128,6 @@
             android:strokeColor="#25D366" />
 
         <Button
-            android:id="@+id/btnToggleCollection"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
-            android:text="Pause collection"
-            style="@style/Widget.Material3.Button.OutlinedButton"
-            android:textColor="#FFB74D"
-            android:strokeColor="#FFB74D" />
-
-        <Button
             android:id="@+id/btnSyncNow"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
