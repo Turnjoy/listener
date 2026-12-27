@@ -67,7 +67,7 @@ export default function Dashboard({ page, sessionUserId }: Props) {
   const loadDevices = useCallback(async () => {
     const { data } = await supabase
       .from('devices')
-      .select('id, slot_number, display_name, whatsapp_number, android_version, last_seen_at, is_active, app_version, enabled_apps, slot_released_at')
+      .select('id, slot_number, display_name, whatsapp_number, android_version, last_seen_at, app_version, enabled_apps')
       .order('slot_number')
     setDevices((data ?? []) as Device[])
   }, [])
@@ -173,9 +173,7 @@ export default function Dashboard({ page, sessionUserId }: Props) {
         className="rounded-lg border border-line bg-panel px-3 py-2 text-sm text-text"
       >
         <option value="">All phones</option>
-        {devices
-          .filter((d) => !(d.slot_released_at && !d.is_active))
-          .map((d) => (
+        {devices.map((d) => (
             <option key={d.id} value={d.id}>
               Slot {d.slot_number} — {d.display_name || 'Unnamed phone'}
             </option>
@@ -402,39 +400,33 @@ export default function Dashboard({ page, sessionUserId }: Props) {
         {devices.length === 0 && (
           <p className="py-10 text-center text-sm text-muted">No phones registered yet.</p>
         )}
-        {devices.map((d) => {
-          const released = !!d.slot_released_at && !d.is_active
-          return (
-            <div key={d.slot_number} className="rounded-xl border border-line bg-panel p-4">
-              <div className="flex flex-wrap items-center gap-3">
-                <div>
-                  <div className="font-semibold text-white">
-                    Slot {d.slot_number} — {d.display_name || 'Unnamed phone'}
-                  </div>
-                  <div className="text-xs text-muted">
-                    {d.whatsapp_number ?? ''} {d.android_version ? `· Android ${d.android_version}` : ''}
-                    {d.app_version ? ` · app v${d.app_version}` : ''}
-                  </div>
+        {devices.map((d) => (
+          <div key={d.slot_number} className="rounded-xl border border-line bg-panel p-4">
+            <div className="flex flex-wrap items-center gap-3">
+              <div>
+                <div className="font-semibold text-white">
+                  Slot {d.slot_number} — {d.display_name || 'Unnamed phone'}
                 </div>
-                {released && (
-                  <span className="rounded-full bg-panel-2 px-2 py-0.5 text-[10px] text-muted">slot released</span>
-                )}
-                <span className="ml-auto text-xs text-muted">
-                  last seen {d.last_seen_at ? relativeTime(d.last_seen_at) : '—'}
-                </span>
+                <div className="text-xs text-muted">
+                  {d.whatsapp_number ?? ''} {d.android_version ? `· Android ${d.android_version}` : ''}
+                  {d.app_version ? ` · app v${d.app_version}` : ''}
+                </div>
               </div>
-              {d.enabled_apps && d.enabled_apps.length > 0 && (
-                <div className="mt-2 flex flex-wrap gap-1.5">
-                  {d.enabled_apps.map((pkg) => (
-                    <span key={pkg} className="rounded bg-panel-2 px-2 py-0.5 text-[10px] text-muted">
-                      {appInfo(pkg).name}
-                    </span>
-                  ))}
-                </div>
-              )}
+              <span className="ml-auto text-xs text-muted">
+                last seen {d.last_seen_at ? relativeTime(d.last_seen_at) : '—'}
+              </span>
             </div>
-          )
-        })}
+            {d.enabled_apps && d.enabled_apps.length > 0 && (
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {d.enabled_apps.map((pkg) => (
+                  <span key={pkg} className="rounded bg-panel-2 px-2 py-0.5 text-[10px] text-muted">
+                    {appInfo(pkg).name}
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+        ))}
       </div>
       <p className="mt-4 text-xs text-muted">
         Phones are registered and managed from the Android app. Removing a phone is done via its slot —
